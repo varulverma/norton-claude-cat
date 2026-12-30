@@ -313,7 +313,7 @@ function Get-Sides($p) {      # the sides of a window he can climb: in sight, ta
     foreach ($wall in 1, -1) { $x = $(if ($wall -gt 0) { $w[0] } else { $w[2] }) / $Scale; $seen = $(if ($wall -gt 0) { $p.Left -le $w[0] + 2 } else { $p.Right -ge $w[2] - 2 })
         if ($seen -and $x - $wall * 1.6 * $Reach -gt $area.Left -and $x - $wall * 1.6 * $Reach -lt $area.Right -and (Test-Side $p.Window $x $wall @(($top + $Reach), (($top + $low) / 2), ($low - 4)))) { @{ window = $p.Window; perch = $p; x = $x; wall = $wall; top = $top; low = $low } } }
 }
-function Start-Wall([bool]$high = $false) {      # up a wall: the side of a window, or the side of the screen and sometimes on along the ceiling. $false when there is none.
+function Start-Wall([bool]$asked = $false) {      # up a wall: the side of a window, or the side of the screen and sometimes on along the ceiling. $false when there is none. Asked from the menu: all the way, on the side away from your cursor.
     if ($Calm -or $cat.side) { return $false }
     $area = Get-Area; $rest = @{ do = 'pose'; pose = 'cling'; s = 1.6 + 2 * $Dice.NextDouble() }
     if ($cat.win) {      # he backs over the end of his window and down its side, then climbs up again or lets go
@@ -322,15 +322,15 @@ function Start-Wall([bool]$high = $false) {      # up a wall: the side of a wind
         Set-Plan (@(@{ do = 'go'; x = $w.x + $w.wall * $Reach; free = $true }, @{ do = 'bend'; pose = 'pull'; back = $true; x = $w.x; y = $w.top; wall = $w.wall }, @{ do = 'climb'; y = $down }, $rest) + $(if (Test-Luck 65) { @{ do = 'climb'; y = $w.top + $Reach }, @{ do = 'bend'; pose = 'pull'; x = $w.x; y = $w.top; wall = $w.wall } } else { @{ do = 'let' } }))
         return $true
     }
-    $all = @(if (-not $high) { Get-Perches | ForEach-Object { Get-Sides $_ } })
+    $all = @(if (-not $asked) { Get-Perches | ForEach-Object { Get-Sides $_ } })
     if ($all.Count -and $Dice.Next(2)) {      # a leap at the side of a window, then up and over its edge
         $w = $all[$Dice.Next($all.Count)]; $from = [math]::Max($area.Left + $Edge, [math]::Min($area.Right - $Edge, $w.x - $w.wall * ($Reach + 40 * $Size))); $grab = [math]::Max($w.top + $Reach + 10, [math]::Min($w.low, $area.Bottom - 4 * $Reach))
         Set-Plan @(@{ do = 'go'; x = $from; free = $true; run = [math]::Abs($from - $cat.x) -gt 420 }, @{ do = 'hop'; perch = $w.perch; grab = $w.wall; x1 = $w.x; y1 = $grab }, $rest, @{ do = 'climb'; y = $w.top + $Reach }, @{ do = 'bend'; pose = 'pull'; x = $w.x; y = $w.top; wall = $w.wall })
         return $true
     }
-    $wall = $(if ($Dice.Next(4)) { if ($cat.x -gt ($area.Left + $area.Right) / 2) { 1 } else { -1 } } else { 1 - 2 * $Dice.Next(2) }); $x = $(if ($wall -gt 0) { $area.Right } else { $area.Left }); $top = $area.Top + $Reach
+    $wall = $(if ($asked) { if ($cat.mouse[0] -gt ($area.Left + $area.Right) / 2) { -1 } else { 1 } } elseif ($Dice.Next(4)) { if ($cat.x -gt ($area.Left + $area.Right) / 2) { 1 } else { -1 } } else { 1 - 2 * $Dice.Next(2) }); $x = $(if ($wall -gt 0) { $area.Right } else { $area.Left }); $top = $area.Top + $Reach
     $steps = @(@{ do = 'go'; x = $x - $wall * $Reach; free = $true; run = [math]::Abs($x - $cat.x) -gt 420 }, @{ do = 'bend'; pose = 'mount'; x = $x; y = $area.Bottom; wall = $wall; through = $true })
-    if ($Does.ceiling -and ($high -or (Test-Luck 60))) {
+    if ($Does.ceiling -and ($asked -or (Test-Luck 60))) {
         $steps += @{ do = 'climb'; y = $top + 24 * $Size }, $rest, @{ do = 'climb'; y = $top }, @{ do = 'bend'; pose = 'over'; x = $x; y = $area.Top; wall = $wall; through = $true }, @{ do = 'go'; by = -$wall * $Dice.Next(200, [int][math]::Max(201.0, [math]::Min(760.0, $area.Width * 0.6))); free = $true }, @{ do = 'pose'; pose = 'hang'; s = 2.5 + 2 * $Dice.NextDouble() }, @{ do = 'let' }
     } else {
         $steps += @{ do = 'climb'; y = $area.Bottom - $Reach - $Dice.Next(120, [int][math]::Max(121.0, [math]::Min(620.0, $area.Height * 0.6))) }, $rest
@@ -392,6 +392,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
         if ($s.do -eq 'go') {
             if ($null -ne $s.by) { $s.x = $cat.x + $s.by; if ($s.x -gt $cat.to - $Edge -or $s.x -lt $cat.from + $Edge) { $s.x = $cat.x - $s.by } }
             if (-not $s.free) { $s.x = [math]::Max($cat.from + $Edge, [math]::Min($cat.to - $Edge, $s.x)) }
+        } elseif ($s.do -eq 'wall') { $cat.act = $null; return (Start-Wall $true)
         } elseif ($s.do -in 'hop', 'fall', 'let') {      # through the air: a crouch, real gravity, a soft landing
             if ($s.do -eq 'let') {      # off a wall or the ceiling. From here on his place is where his feet will be.
                 $s.was = $cat.side; $s.wall = $cat.wall; $s.edge = $cat.x; $s.up = $cat.up; $cat.turnAt = $null; if ($s.was -eq 'top') { $cat.y += $Turn } else { $cat.x -= $cat.wall * $Reach; $cat.y += $Reach }; $cat.side = ''; $cat.up = $true
@@ -546,7 +547,7 @@ $ui.Cat.Add_PreviewMouseMove({ param($s, $e)
     if ($e.LeftButton -ne 'Pressed' -or -not $cat.press) { return }
     $p = [System.Windows.Forms.Cursor]::Position; $dx = $p.X - $cat.press.x; $dy = $p.Y - $cat.press.y
     if (-not $cat.drag -and [math]::Abs($dx) + [math]::Abs($dy) -lt 7) { return }
-    if (-not $cat.drag) { $cat.plan.Clear(); $cat.act = $null; Stop-Plan; if ($cat.side) { $x = $cat.x; $y = $cat.y; Set-Feet; $cat.press.cx += $cat.x - $x; $cat.press.cy += $cat.y - $y }; $cat.drag = $true; $cat.dragged = $true }; $area = Get-Area
+    if (-not $cat.drag) { $cat.plan.Clear(); $cat.act = $null; Stop-Plan; Set-Feet; $cat.press = @{ x = $p.X; y = $p.Y; cx = $cat.x; cy = $cat.y }; $dx = $dy = 0; $cat.drag = $true; $cat.dragged = $true }; $area = Get-Area
     $cat.x = [math]::Max($area.Left + $Edge, [math]::Min($area.Right - $Edge, $cat.press.cx + $dx / $Scale)); $cat.y = [math]::Max($area.Top + $Tall, [math]::Min($area.Bottom, $cat.press.cy + $dy / $Scale)); Move-Windows })
 $letGo = { $cat.press = $null; if ($cat.drag) { $cat.drag = $null; $cat.on = [IntPtr]::Zero; $cat.win = $null; Set-Plan @(@{ do = 'fall' }); $cat.playAfter = (Get-Now).AddSeconds(5) } }
 $ui.Cat.Add_PreviewMouseLeftButtonUp($letGo); $ui.Cat.Add_LostMouseCapture($letGo)
@@ -741,7 +742,7 @@ $tray.Add_MouseClick({ param($s, $a) if ($a.Button -eq 'Left') { if ($box.live) 
 $miMute.Add_Click({ $box.cmd = 'mute' })
 $miAudio.Add_Click({ $box.cmd = 'audio' })
 $miZoom.Add_Click({ Start-Zoomies })
-$miClimb.Add_Click({ if ($cat.mood -eq 'idle' -and -not $cat.side -and -not (Test-Busy)) { Set-Cloud $false; $area = Get-Area; $high = [bool]$Does.ceiling; if ($cat.win) { [void](Start-Wall) ; if (-not $cat.plan.Count) { Set-Plan @((New-Hop $null)) } } else { [void](Start-Wall $high) } } })
+$miClimb.Add_Click({ if ($cat.mood -eq 'idle' -and -not $cat.side -and -not (Test-Busy)) { Set-Cloud $false; if ($cat.win -and -not (Start-Wall)) { Set-Plan @((New-Hop $null), @{ do = 'wall' }) } elseif (-not $cat.win) { [void](Start-Wall $true) } } })
 $miEdit.Add_Click({ Start-Process $DesignFile })
 $miToggle.Add_Click({ $script:on = -not $script:on; if ($script:on) { $script:retryAt = Get-Date } else { Stop-Ears } })
 $miStill.Add_Click({ Set-Still (-not $cat.still) })

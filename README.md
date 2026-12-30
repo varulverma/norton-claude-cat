@@ -69,10 +69,10 @@ It finds the Claude app's own buttons through Windows accessibility by their Eng
     powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Demo # every state on screen, starts no call
     powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Snapshot <folder>   # the same, saved as pictures
 
-Checked 2026-12-30: 37 behaviours with pretend windows and 10 on a real one (clicks reach the button he licks, he backs down its side and climbs up again); every state in pictures, with and without Windows' animations; the phrases in both voices; saving, reloading and
+Checked 2026-12-30: 48 behaviours with pretend windows (dragging him off a wall or the ceiling too) and 10 on a real one (clicks reach the button he licks, he backs down its side and climbs up again); every state in pictures, with and without Windows' animations; the phrases in both voices; saving, reloading and
 a broken file; the page's dials, undo, painter, phone width and still mode. He moves with the screen's
-refresh: a step about every 17 ms (31 ms before). The load is the same as the version before it, side by side: 18% of one processor core while he is kept
-moving, less when he rests.
+refresh: usually a step every 17 ms, now and then one around 40 (before: 31, and around 50). The load is the same as the version before it, side by side:
+18% of one processor core with an invisible Norton kept moving almost all the time, less when he rests. Known: a party hat loses a few pixels at the top while he pulls himself over an edge.
 
 Not checked yet: his mouth while Claude talks in a real call (it works with a test voice), hiding on full screen, Claude's words, a second screen (he stays on the main one),
 and a start right after a PC restart.
