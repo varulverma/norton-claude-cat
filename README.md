@@ -23,13 +23,15 @@ read `okay-claude.ps1` first if you want to know what it does, then decide.
 - **Tap him** and his cloud opens with Talk to Claude. **Drag him** to put him somewhere else.
 - **On a call** the cloud opens by itself with Mute, Open Claude and End call. Tap him to fold it to a small "Live" tag. His mouth moves when Claude talks.
 - **Icon by the clock:** his head = listening for the phrase; with a red dot = a call is live; grey with a line = not listening. Right-click it for the
-  menu: talk, zoomies, stay put, hide, change Norton, stop listening, Claude's words, quit.
+  menu: talk, zoomies, go climbing, stay put, hide, change Norton, stop listening, Claude's words, quit.
 
 ## What he does by himself
 
-Walks, washes, naps (then stretches), jumps onto windows that aren't maximised, bats at your cursor, plays at the corners of a window (disturb him there and he
+Walks, washes, naps (then stretches), jumps onto windows that aren't maximised, climbs the sides of windows and of the screen, sometimes
+walks upside down along the top of the screen and drops back onto his feet, bats at your cursor, plays at the corners of a window (disturb him there and he
 sometimes falls off), licks the minimise and close buttons (clicks go through him), gets zoomies. Move or resize his window and he puffs up and hangs on;
-minimise, close or maximise it and he jumps and runs. He holds still when the cursor is on him, sits during a call, and hides for full-screen films and games.
+minimise, close or maximise it and he jumps and runs. On the edges of the screen clicks go through him, and he lets go when your cursor
+comes to him there. He holds still when the cursor is on him, sits during a call, and hides for full-screen films and games.
 Every habit has its own switch.
 
 ## Change him: norton.html
@@ -67,8 +69,10 @@ It finds the Claude app's own buttons through Windows accessibility by their Eng
     powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Demo # every state on screen, starts no call
     powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Snapshot <folder>   # the same, saved as pictures
 
-Checked 2026-12-30: 19 behaviours with pretend windows and 8 on a real one (clicks reach the button he licks); every state in pictures, with and without Windows' animations; the phrases in both voices; saving, reloading and
-a broken file; the page's dials, undo, painter, phone width and still mode. About 10% of one processor core and 225 MB (the first Norton: 8%, 156 MB).
+Checked 2026-12-30: 37 behaviours with pretend windows and 10 on a real one (clicks reach the button he licks, he backs down its side and climbs up again); every state in pictures, with and without Windows' animations; the phrases in both voices; saving, reloading and
+a broken file; the page's dials, undo, painter, phone width and still mode. He moves with the screen's
+refresh: a step about every 17 ms (31 ms before). The load is the same as the version before it, side by side: 18% of one processor core while he is kept
+moving, less when he rests.
 
 Not checked yet: his mouth while Claude talks in a real call (it works with a test voice), hiding on full screen, Claude's words, a second screen (he stays on the main one),
 and a start right after a PC restart.

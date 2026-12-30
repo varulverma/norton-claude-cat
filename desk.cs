@@ -28,6 +28,13 @@ public static class Desk
 
     public static void SetKind(IntPtr h, int style) { SetWindowLong(h, -20, GetWindowLong(h, -20) | style); }
 
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint how);
+    public static void Move(IntPtr h, int x, int y) { SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x215); }      // both ways in one step, in screen pixels
+    [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint how);
+    public static IntPtr At(int x, int y) { POINT p; p.X = x; p.Y = y; return GetAncestor(WindowFromPoint(p), 2); }      // the window you see at this point
+
     public static void SetThrough(IntPtr h, bool on) { int s = GetWindowLong(h, -20); SetWindowLong(h, -20, on ? s | 0x20 : s & ~0x20); }      // clicks fall through
 
     static RECT Frame(IntPtr h) { RECT r; if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) GetWindowRect(h, out r); return r; }      // the edge you see, without the shadow
@@ -67,8 +74,8 @@ public static class Desk
         }
         open.RemoveAll(delegate(double[] s) { return s[1] - s[0] < minWidth; }); return open;
     }
-    // Where a window's top edge is now: left, top, right. Null when it is closed, minimised or maximised.
-    public static double[] TopOf(IntPtr h) { if (!Shown(h) || IsZoomed(h)) return null; RECT r = Frame(h); return new double[] { r.L, r.T, r.R }; }
+    // Where a window is now: left, top, right, bottom. Null when it is closed, minimised or maximised.
+    public static double[] TopOf(IntPtr h) { if (!Shown(h) || IsZoomed(h)) return null; RECT r = Frame(h); return new double[] { r.L, r.T, r.R, r.B }; }
 
     public static bool FullScreen()      // a film, a game or slides fill the main screen
     {
