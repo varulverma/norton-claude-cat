@@ -3,10 +3,10 @@
 # to the agent's own settings, and takes it out again. Nothing an agent or you wrote is read or kept: the command writes one word to a file.
 #   powershell -ExecutionPolicy Bypass -File agents.ps1                     which agents are on this PC, and which are connected
 #   powershell -ExecutionPolicy Bypass -File agents.ps1 -Connect codex      (or -Remove codex; or all)
-# Any other agent: let it run   "%LOCALAPPDATA%\Norton\agent.cmd" its-name work     (or ask, done, gone)
+# Any other agent: let it run   "%LOCALAPPDATA%\NortonCat\agent.cmd" its-name work     (or ask, done, gone)
 param([string]$Connect, [string]$Remove)
 
-$NortonHome = Join-Path $env:LOCALAPPDATA 'Norton'; $NewsFolder = Join-Path $NortonHome 'news'; $Teller = Join-Path $NortonHome 'agent.cmd'
+$NortonHome = Join-Path $env:LOCALAPPDATA 'NortonCat'; $Ours = 'NortonCat\\+agent\.cmd'; $NewsFolder = Join-Path $NortonHome 'news'; $Teller = Join-Path $NortonHome 'agent.cmd'
 $UserHome = $env:USERPROFILE
 # found: a folder or command that says it is here. file: where its hooks live. app: its window, if it has one. note: what you still have to do.
 $Agents = [ordered]@{
@@ -19,7 +19,7 @@ $Agents = [ordered]@{
     opencode    = @{ name = 'OpenCode'; found = "$UserHome\.config\opencode"; file = "$UserHome\.config\opencode\plugins\norton.js"; own = $true; app = 'OpenCode'; note = 'For OpenCode 1. Restart it once.' }
 }
 function Test-Found([string]$id) { [bool](@($Agents[$id].found) | Where-Object { Test-Path $_ }) }
-function Test-Connected([string]$id) { $f = $Agents[$id].file; (Test-Path $f) -and [IO.File]::ReadAllText($f).Contains('norton') -and ($Agents[$id].own -or [IO.File]::ReadAllText($f) -match 'agent\.cmd') }
+function Test-Connected([string]$id) { $f = $Agents[$id].file; (Test-Path $f) -and ($Agents[$id].own -or [IO.File]::ReadAllText($f) -match $Ours) }
 
 function Format-Json([string]$s) {      # Windows' own layout of JSON is hard to read, and this is your settings file: two spaces a level
     $o = New-Object Text.StringBuilder; $in = $false; $esc = $false; $level = 0
@@ -85,14 +85,14 @@ function Set-Agent([string]$id, [bool]$on) {      # throws, and changes nothing,
     } else {
         if (-not $all.PSObject.Properties['hooks']) { & $set $all 'hooks' (New-Object psobject) }; $hooks = $all.hooks
         foreach ($e in @($hooks.PSObject.Properties.Name)) {      # ours out first, so connecting twice never adds it twice
-            if ($hooks.$e -isnot [array]) { continue }; $keep = @($hooks.$e | Where-Object { (ConvertTo-Json -Compress -Depth 20 $_) -notmatch 'Norton\\\\agent\.cmd' }); if ($keep.Count) { $hooks.$e = $keep } elseif ($hooks.$e.Count) { $hooks.PSObject.Properties.Remove($e) }
+            if ($hooks.$e -isnot [array]) { continue }; $keep = @($hooks.$e | Where-Object { (ConvertTo-Json -Compress -Depth 20 $_) -notmatch $Ours }); if ($keep.Count) { $hooks.$e = $keep } elseif ($hooks.$e.Count) { $hooks.PSObject.Properties.Remove($e) }
         }
         if ($on) { $h = Get-Hooks $id; foreach ($e in $h.Keys) { & $set $hooks $e @(@($hooks.$e | Where-Object { $_ }) + $h[$e]) }; if ($id -eq 'cursor' -and -not $all.PSObject.Properties['version']) { & $set $all 'version' 1 } }
         elseif (-not @($hooks.PSObject.Properties).Count) { $all.PSObject.Properties.Remove('hooks') }
     }
     $left = @($all.PSObject.Properties | Where-Object { $_.Name -ne 'version' }).Count
     if (-not $left -and -not (Test-Path "$($a.file).before-norton")) { Remove-Item $a.file; return }      # we made this file, and nothing else is in it
-    if ($was -and $was -notmatch 'agent\.cmd' -and -not (Test-Path "$($a.file).before-norton")) { Copy-Item $a.file "$($a.file).before-norton" }
+    if ($was -and $was -notmatch $Ours -and -not (Test-Path "$($a.file).before-norton")) { Copy-Item $a.file "$($a.file).before-norton" }
     $text = Format-Json (ConvertTo-Json -Compress -Depth 100 $all); [void](ConvertFrom-Json $text); Save-Text $a.file $text
 }
 

@@ -368,8 +368,8 @@ function Show-News {      # never during a call, never over a film, never while 
     foreach ($id in @($script:doing.Keys)) {
         $a = $script:doing[$id]; if (-not $a.tell) { continue }; $a.tell = $false
         if (($a.what -eq 'done' -and ([DateTime]::UtcNow - $a.at).TotalSeconds -gt 90) -or (Test-Watching $id)) { continue }
-        $app = $(if ($Agents.Contains($id)) { Get-Process @($Agents[$id].app) -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 })
-        $cat.news = @{ id = $id; name = (Get-AgentName $id); state = $(if ($a.what -eq 'ask') { 'agentAsk' } else { 'agentDone' }); app = $app.MainWindowHandle }
+        $win = $(if ($Agents.Contains($id)) { Get-Process @($Agents[$id].app) -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 })
+        $cat.news = @{ id = $id; name = (Get-AgentName $id); state = $(if ($a.what -eq 'ask') { 'agentAsk' } else { 'agentDone' }); app = $win.MainWindowHandle }
         if (-not (Test-Busy)) { $up = [bool]$cat.side; Stop-Plan 8; if (-not $Calm) { Set-Plan $(if ($up) { @{ do = 'let' }, @{ do = 'pose'; pose = 'play'; s = 1.6 } } else { , @{ do = 'pose'; pose = 'play'; s = 1.6 } }) } }      # he waves a paw at you
         Set-Cloud $true $(if ($a.what -eq 'ask') { 600 } else { $Go.closeAfter + 4 }); return
     }

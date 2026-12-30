@@ -69,7 +69,7 @@ Windows may warn you about scripts that came from the internet. That is a good h
 
 **Start him with Windows:** right-click his head by the clock and tick *Start with Windows*. Untick it to undo it.
 
-**Remove him:** untick your AI apps and *Start with Windows* in his menu, quit, and delete his folder. Two small leftovers are the folder `%LOCALAPPDATA%\Norton` and the files that start with `okay-claude` in `%TEMP%`.
+**Remove him:** untick your AI apps and *Start with Windows* in his menu, quit, and delete his folder. Two small leftovers are the folder `%LOCALAPPDATA%\NortonCat` and the files that start with `okay-claude` in `%TEMP%`.
 
 ## What you see, with or without Claude
 
@@ -155,7 +155,7 @@ a copy of the old file ending in `.before-norton`. Unticking takes it out again.
 **Any other agent** that can run a command works too. Tick one app first, which creates the command, then let your agent run it with its own name:
 
 ```powershell
-& "$env:LOCALAPPDATA\Norton\agent.cmd" my-agent done
+& "$env:LOCALAPPDATA\NortonCat\agent.cmd" my-agent done
 ```
 
 **Voice calls with another app:** on his page, *What he does* > *Calls go to*, choose Codex or Antigravity instead of Claude. His words and the wake phrase follow, so it becomes "Okay Codex".
@@ -354,7 +354,7 @@ Checked on 30 December 2026, on one Windows 11 PC:
 
 - his behaviour on pretend windows (39 checks) and on a real one (10), such as clicks reaching the button he licks;
 - several screens, as **pretend screens** (50 checks): side by side, higher, lower, three in a row, plugged in and pulled out at awkward moments;
-- his news about AI apps (20 checks), and connecting and disconnecting all seven on a pretend user folder: nothing that was there got lost;
+- his news about AI apps (22 checks), and connecting and disconnecting all seven on a pretend user folder: nothing that was there got lost;
 - the real OpenCode and the real Claude Code telling him about a turn (for Claude Code the turn ended in a sign-in error, so "needs you" was not seen for real);
 - 54 spoken phrases in two voices: the right ones wake him, similar ones like "Okay Google" and "Okay, cloudy" don't;
 - every state of the cloud, in pictures;
