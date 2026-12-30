@@ -1,0 +1,8 @@
+{
+  "product": "Okay Claude",
+  "type": "desktop",
+  "rules": "all",
+  "exceptions": [
+    { "id": "VRL-001", "reason": "No sign-up, payment or personal details anywhere." }
+  ]
+}
