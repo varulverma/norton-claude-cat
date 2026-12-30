@@ -239,6 +239,7 @@ and if the file ever does break, he ignores it and keeps his last good look.
 | `desk.cs` | Knows where the window edges are and how loud Claude is. Compiled when he starts. |
 | `start.cmd`, `stop.cmd` | On and off. |
 | `docs/` | The pictures in this guide. |
+| `LICENSE` | What you may do with all this. |
 | `vrl.json` | The design rules this project follows. |
 
 Norton is a small 3D model, a set of egg shapes under one lamp, drawn as pixels. When you save, the page draws every frame of every movement into one picture inside
@@ -280,7 +281,14 @@ He usually takes a step every 17 ms. An earlier version, kept moving almost all 
 
 ## Licence and credits
 
-There is no licence yet. You can read the code and try Norton, but until a licence is added please ask before you copy him into something else or share a changed version.
+**The code is free to use, the cat is not.** The full text is in [LICENSE](LICENSE).
+
+| | |
+|---|---|
+| **The code** | MIT licence. Use it, change it and share it, also in your own projects. Keep the notice. |
+| **Norton himself**: his drawings, and his letters (*Norton Pixel*) | © 2026 Varul Verma, all rights reserved. Run him and change him for yourself as much as you like. Ask first before you share him or use him in something else. |
+
+Building your own desktop pet on this code? Go ahead, and draw your own animal.
 
 - Norton, his garden and his letters (*Norton Pixel*) were drawn for this project.
 - The settings panel is [DialKit](https://github.com/joshpuckett/dialkit) by Josh Puckett, MIT licence. The notice is inside `norton.html`.
