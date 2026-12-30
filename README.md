@@ -1,82 +1,287 @@
-# Okay Claude, with Norton
+# Norton, the cat who carries your Claude calls
 
-Say **"Okay Claude"** or **"Hey Claude"** and a Claude voice call starts in the desktop app. **Norton**, an orange and white pixel cat,
-lives on the screen and carries the call. Windows only.
+<p align="center"><img src="docs/norton-climbing.gif" width="650" alt="Norton walks across a garden, climbs the wall, walks upside down along the ceiling, drops and lands on his feet"></p>
 
-This is an unofficial personal project. It is not made by, or connected to, Anthropic.
+Norton is an orange and white pixel cat who lives on your Windows screen. He walks along the taskbar, climbs your windows and sometimes
+strolls across the ceiling. Say **"Okay Claude"** and he starts a voice call in the Claude desktop app, then sits with you while you talk.
 
-## What you need
+He is free, nothing gets installed, and every part of him can be changed: his coat, his face, his habits, his words.
 
-- Windows 10 or 11, with the Claude desktop app in English, signed in, and its voice mode available.
-- An English speech recogniser in Windows, for the wake phrase (Settings > Time & language > Speech). Without it, tapping Norton still starts a call.
-- A microphone on this PC. If you control the PC remotely, your voice has to reach *its* microphone, or neither Norton nor Claude hears you.
+> This is an unofficial personal project. It is not made by, or connected to, Anthropic.
 
-## Get it
+**The guide**
 
-Clone this repo, or download the ZIP and unpack it, then double-click `start.cmd`. Nothing is installed. Windows may warn about scripts that were downloaded:
-read `okay-claude.ps1` first if you want to know what it does, then decide.
+1. [How he fits with Claude](#how-he-fits-with-claude)
+2. [Get him running](#get-him-running)
+3. [Start a call](#start-a-call)
+4. [His cloud, during a call](#his-cloud-during-a-call)
+5. [The icon and menu by the clock](#the-icon-and-menu-by-the-clock)
+6. [Everything he does](#everything-he-does)
+7. [Make him yours](#make-him-yours)
+8. [Things to try first](#things-to-try-first)
+9. [Privacy](#privacy)
+10. [When something isn't right](#when-something-isnt-right)
+11. [How it works](#how-it-works)
+12. [What has been checked, and what hasn't](#what-has-been-checked-and-what-hasnt)
+13. [Licence and credits](#licence-and-credits)
 
-## Use it
+---
 
-- **On / off:** double-click `start.cmd` / `stop.cmd`.
-- **Start with Windows:** press Win+R, type `shell:startup`, and put a shortcut to `start.cmd` in that folder. Delete the shortcut to stop it.
-- **Tap him** and his cloud opens with Talk to Claude. **Drag him** to put him somewhere else.
-- **On a call** the cloud opens by itself with Mute, Open Claude and End call. Tap him to fold it to a small "Live" tag. His mouth moves when Claude talks.
-- **Icon by the clock:** his head = listening for the phrase; with a red dot = a call is live; grey with a line = not listening. Right-click it for the
-  menu: talk, zoomies, go climbing, stay put, hide, change Norton, stop listening, Claude's words, quit.
+## How he fits with Claude
 
-## What he does by himself
+Claude's desktop app already has voice calls. Norton is the way in, and the face on top.
 
-Walks, washes, naps (then stretches), jumps onto windows that aren't maximised, climbs the sides of windows and of the screen, sometimes
-walks upside down along the top of the screen and drops back onto his feet, bats at your cursor, plays at the corners of a window (disturb him there and he
-sometimes falls off), licks the minimise and close buttons (clicks go through him), gets zoomies. Move or resize his window and he puffs up and hangs on;
-minimise, close or maximise it and he jumps and runs. On the edges of the screen clicks go through him, and he lets go when your cursor
-comes to him there. He holds still when the cursor is on him, sits during a call, and hides for full-screen films and games.
-Every habit has its own switch.
+| | Who does it |
+|---|---|
+| Hears "Okay Claude" | Norton, on your PC, with Windows' own offline recogniser |
+| Starts, mutes and ends the call | Norton presses the Claude app's own buttons for you |
+| Listens to you, thinks and answers | Claude, in its own app, with your own account |
+| Shows what is going on | Norton: his cloud says who is talking, and his mouth moves when Claude speaks |
 
-## Change him: norton.html
+So the call is an ordinary Claude voice call, the same as one you start by hand. Norton has no AI of his own, needs no API key and doesn't change your plan or its limits.
+When no call is on he is simply a cat.
 
-`norton.html` is his whole design system in one file: colours, build, light, coat, face, movements, habits and timings, the cloud, every word he says.
-Open it in Chrome or Edge, change anything in the panel, press **Save to the app** and choose this same file the first time. A running Norton
-comes back with the change in about 5 seconds (not during a call). A file with a mistake is ignored and he keeps his last good look.
+## Get him running
 
-He is a small 3D model (egg shapes, one lamp) drawn as pixels by the page. Saving draws every frame into one picture inside the file (`built`), and the app
-plays that picture. So the drawing code is only in the page, and the moving-around code is only in the app.
+**You need**
 
-## Private by design
+- Windows 10 or 11.
+- The [Claude desktop app](https://claude.ai/download), in English, signed in, with voice mode available.
+- An English speech recogniser in Windows, for the wake phrase: Settings > Time & language > Speech. Without it you can still start a call by tapping him.
+- A microphone on this PC. If you control the PC from somewhere else, your voice has to reach *its* microphone.
 
-- The phrase is recognised on this PC by Windows' own offline recogniser. This script saves no audio and sends nothing.
-- His mouth follows one number, how loud the Claude app is, from Windows' volume mixer. No sound is captured. It is read only during a call.
-- With Claude's words on, it reads the text in Windows' Live Captions window during a call and shows it. It is not saved.
-- `%TEMP%\okay-claude.log` holds times, scores (near misses too) and results, never words.
-- It lets go of the microphone while a call is on. The call itself is Claude's own voice call, like one started by hand.
-- A false match would start a real call: Norton and his cloud show it, and End call stops it.
+**Then**
 
-## If it misses you, or wakes by itself
+1. Press the green **Code** button on this page, choose **Download ZIP**, and unpack it. Or clone the repo.
+2. Double-click **`start.cmd`**. After a few seconds Norton is on your taskbar.
+3. To stop him, double-click **`stop.cmd`**, or choose Quit in his menu.
 
-In `norton.html`, What he does: change the phrases, or "How sure he must be" (lower if it misses you, higher if it wakes by itself).
+Windows may warn you about scripts that came from the internet. That is a good habit: `okay-claude.ps1` and `desk.cs` are all the code that runs, and you can read them first.
+
+**Start him with Windows:** press <kbd>Win</kbd> + <kbd>R</kbd>, type `shell:startup`, and put a shortcut to `start.cmd` in the folder that opens. Delete the shortcut to undo it.
+
+## Start a call
+
+Any of these:
+
+- Say **"Okay Claude"** or **"Hey Claude"**.
+- **Tap Norton**, then press **Talk to Claude** in his cloud.
+- **Left-click his icon** by the clock.
+- **Right-click the icon** and choose Talk to Claude.
+
+He opens a session in the Claude app if none is open. If the call can't start within about 30 seconds he tells you and offers **Try again**.
+
+<p><img src="docs/call-tapped.png" width="480" alt="Norton under a white pixel cloud. It says: Hi, I'm Norton. Say Okay Claude any time, or press the button. The button is Talk to Claude"></p>
+
+## His cloud, during a call
+
+The cloud over his head always says what is happening, in words.
+
+| | He says | What it means |
+|---|---|---|
+| <img src="docs/call-starting.png" width="230" alt="Cloud: Starting your call"> | **Starting your call** | He is opening it in the Claude app. |
+| <img src="docs/call-listening.png" width="300" alt="Cloud: Claude is listening, with Mute, Open Claude and End call"> | **Claude is listening** | Talk. |
+| <img src="docs/call-talking.png" width="300" alt="Cloud: Claude is talking, with the words of the answer"> | **Claude is talking** | His mouth moves with the loudness of Claude's voice. |
+| <img src="docs/call-muted.png" width="300" alt="Cloud: Claude is talking, your mic is off, with Unmute"> | **Your microphone is off** | You are muted. If Claude is still talking he says that too. |
+| <img src="docs/call-folded.png" width="150" alt="Small cloud: Live, muted"> | **Live** | The cloud is folded. The call is still on. |
+| <img src="docs/call-failed.png" width="240" alt="Cloud: Couldn't start the call, with Try again"> | **Couldn't start the call** | Press Try again, or start it in Claude itself. |
+
+- **Mute / Unmute** turns your microphone off and on in the call.
+- **Open Claude** brings the Claude window to the front.
+- **End call** hangs up.
+- **Tap Norton** to fold the cloud down to a small "Live" tag. Tap again to open it.
+
+During a call he sits still beside the cloud. He is always visible then, even if you had hidden him, so a call is never on without a sign of it.
+
+**Claude's words in the cloud:** choose *Show Claude's words* in his menu. This uses Windows Live Captions, so Windows opens its own caption window too.
+
+## The icon and menu by the clock
+
+<img src="docs/icons.png" width="156" alt="Three icons: Norton's head, his head with a red dot, his head in grey with a line through it">
+
+From left to right: **listening** for the phrase, **a call is live**, **not listening**. Windows may tuck the icon behind the small arrow; drag it out to keep it in view.
+
+Right-click it for the menu:
+
+| Menu | What it does |
+|---|---|
+| **Talk to Claude** / **End call** | Starts or ends the call. |
+| **Mute** / **Unmute**, **Audio settings** | Only during a call. |
+| **Zoomies!** | He races around, right now. |
+| **Go climbing!** | He goes up the wall that is further from your cursor and all the way over the ceiling. If he is on a window, he climbs down its side. |
+| **Stay put** / **Walk around** | Keeps him where he is, or lets him go. |
+| **Hide Norton** / **Show Norton** | He still listens while hidden. |
+| **Change Norton (design system)** | Opens his page, see [Make him yours](#make-him-yours). |
+| **Stop listening for the phrase** / **Listen for the phrase** | Lets go of the microphone, or takes it back. |
+| **Show Claude's words** | Claude's side of the call, written in the cloud. |
+| **Quit Okay Claude** | Stops everything. |
+
+Stay put, hidden and not listening last until you quit. After a restart he is back to normal.
+
+## Everything he does
+
+**You can always**
+
+- **Tap him** to open or fold his cloud.
+- **Drag him** anywhere. Let go and he drops to the window or taskbar below.
+- **Reach for him.** He holds still when the cursor is on him, so he is easy to tap.
+
+**He does the rest by himself.** Nearly every habit has its own switch on his page, under *What he does*.
+
+| | Habit | What happens |
+|---|---|---|
+| <img src="docs/norton-walk.gif" width="96" alt="Norton walking"> | **Walks** | Along the taskbar or the top of a window. His feet follow the ground, so they never slide. |
+| <img src="docs/norton-jump.gif" width="96" alt="Norton jumping"> | **Jumps onto windows** | He crouches, leaps in an arc and lands softly. Not on maximised windows. |
+| <img src="docs/norton-climb.gif" width="96" alt="Norton climbing"> | **Climbs walls** | Up the sides of the screen and of your windows, then over the edge or back down. |
+| <img src="docs/norton-ceil.gif" width="96" alt="Norton walking upside down"> | **Walks the ceiling** | Sometimes he goes on, upside down, along the top of the screen. Then he lets go and lands on his feet. |
+| <img src="docs/norton-play.gif" width="96" alt="Norton batting with a paw"> | **Chases the cursor** | Move it near him and he runs after it and bats at it. After about 10 seconds he leaves it alone for a while. |
+| <img src="docs/norton-lick.gif" width="96" alt="Norton licking"> | **Licks window buttons** | He leans over and licks minimise or close. Your click goes straight through him to the button. |
+| <img src="docs/norton-play.gif" width="96" alt="Norton batting with a paw"> | **Plays with corners** | At the end of a window he bats at the corner. |
+| <img src="docs/norton-fall.gif" width="96" alt="Norton falling with wide eyes"> | **Slips off** | Disturb him at a corner and sometimes he falls. He lands and shakes it off. |
+| <img src="docs/norton-scare.gif" width="96" alt="Norton puffed up with wide eyes"> | **Gets scared** | Move or resize his window and he puffs up and hangs on. Minimise, close or maximise it and he jumps and runs. |
+| <img src="docs/norton-run.gif" width="96" alt="Norton running"> | **Zoomies** | About every 15 minutes he races back and forth and over your windows, then he needs a nap. |
+| <img src="docs/norton-nap.gif" width="96" alt="Norton asleep"> | **Naps** | For a minute or two. A call wakes him. |
+| <img src="docs/norton-stretch.gif" width="96" alt="Norton stretching"> | **Stretches** | After every nap. |
+| <img src="docs/norton-wash.gif" width="96" alt="Norton washing his face"> | **Washes his face** | When he has nothing better to do. |
+| <img src="docs/norton-sit.gif" width="96" alt="Norton sitting"> | **Sits and blinks** | His tail sways and an ear flicks now and then. |
+
+**He keeps out of your way**
+
+- He hides when a film, a game or a presentation fills the screen.
+- On the walls and ceiling of the screen, clicks go through him, and he lets go when your cursor comes near.
+- If Windows' *Animation effects* are off, he sits still and does none of this.
+
+## Make him yours
+
+<p align="center"><img src="docs/garden.png" alt="The page: Norton in a pixel garden under a soft blue sky, with a list of sections on the left and a panel of settings on the right"></p>
+
+`norton.html` is his garden, and his whole design system in one file. It works offline.
+
+1. Choose **Change Norton** in his menu, or open `norton.html` in **Chrome or Edge**.
+2. Change anything in the panel on the right. You see it on him at once.
+3. Press **Save to the app**. The first time, choose this same `norton.html`.
+4. If he is running, he comes back with his new look in about 5 seconds. During a call he waits until it is over.
+
+Nothing is changed until you save. **Undo** (or <kbd>Ctrl</kbd> + <kbd>Z</kbd>) takes back one step at a time.
+
+**Start from a coat**
+
+<img src="docs/coats.png" width="592" alt="Seven cats: orange and white, ginger, tuxedo, grey tabby, calico, Siamese and snow">
+
+Orange and white, Ginger all over, Tuxedo, Grey tabby, Calico, Siamese and Snow. Or press **Surprise me**.
+
+**Then add extras**
+
+<img src="docs/extras.png" width="678" alt="Party hat, crown, flower, glasses, bandana, bow tie, folded ears and round ears">
+
+**What you can change, panel by panel**
+
+| Panel | What is in it |
+|---|---|
+| **My cat** | His name. Coat: fur, stripes, white, how much white, and the pattern (stripes, plain, patches, points). Face: eye shape (big, bright, dots, small, happy), eye, iris, nose and ear colours, and ear shape (pointed, round, folded). Collar (band, bandana, bow) and charm (bell, tag). Wearing (party hat, crown, flower, glasses). Build: head, cheeks, ears, chubbiness, legs, tail. Size on the screen, and his outline. |
+| **What he does** | The wake phrases, and how sure he must be. Whether the cloud opens by itself and shows Claude's words. A switch for every habit. Every timing: walking, running and climbing speed, how long he sits and naps, how far he sees the cursor, how often he slips, how often he gets zoomies. |
+| **Foundations** | The colours, letters and spacing of his cloud. |
+| **Atoms** | The lamp that lights him, his shine and shadows, the live dot, the icon size. |
+| **Molecules** | The buttons: size, labels, colours, icons. **His face is painted here too:** click an eye, his nose or his mouth and paint it pixel by pixel. |
+| **Organisms** | The shape of the cloud, how he sits, and where the parts of his face go. |
+| **Templates** | Every movement: how long it takes and how many drawings it has. |
+| **Pages** | Every word he says and every line in his menu. `{name}` becomes his name. |
+
+<p align="center"><img src="docs/painter.png" width="720" alt="The painter: his nose as large squares, a list of paints beside it, and four small Nortons that change as you paint"></p>
+
+The page looks after you a little. **Check** lists what could go wrong, such as text that is hard to read or a wake phrase that is too short. A real mistake stops the save,
+and if the file ever does break, he ignores it and keeps his last good look.
+**Plain letters** turns the page into Windows' normal font, and **Pause motion** makes everything still.
+
+## Things to try first
+
+| You want | Do this |
+|---|---|
+| Your own cat | Pick the closest coat, then change *Fur*, *White* and *Eye shape* in **My cat**. |
+| Another name | *Name* in **My cat**. His cloud and menu follow. |
+| A bigger or smaller cat | *Screen px for each of his pixels* in **My cat**. |
+| Another wake phrase | *Phrases, with commas* in **What he does**. Use two or more words and try them, some work better than others. |
+| A calm cat | Switch off *Zoomies*, *Chases the cursor* and *Licks window buttons* in **What he does**. |
+| A cat who stays down | Switch off *Climbs walls*, *Walks the ceiling* and *Jumps onto windows*. |
+| A wild cat | Set *Zoomies about every* to 3 minutes. |
+| A cloud in the dark | Change *Cloud*, *Text* and *Border* in **Foundations**. The page tells you if the text is readable. |
+
+<p align="center"><img src="docs/evening.png" width="600" alt="Norton in the evening garden, with stars and a moon. His cloud says: Claude is talking"></p>
+
+## Privacy
+
+- "Okay Claude" is recognised on this PC, offline. This project saves no audio and sends nothing.
+- He lets go of the microphone while a call is on. What you say in a call goes to Claude, through Claude's own app.
+- His mouth follows one number, how loud the Claude app is, from Windows' volume mixer. No sound is recorded. He reads it only during a call.
+- With Claude's words on, he reads the text in the Live Captions window during a call and shows it. It is not saved.
+- A small log, `%TEMP%\okay-claude.log`, holds times, scores and results. Never words.
+- If he ever mishears, a real call starts. You will see it: he sits up, the cloud opens and his icon gets a red dot. **End call** stops it.
+
+## When something isn't right
+
+| What you see | What to do |
+|---|---|
+| He doesn't hear "Okay Claude" | Is the icon grey? Choose *Listen for the phrase*. Check the microphone in Windows' sound settings. Then lower *How sure he must be* in **What he does**. |
+| He wakes when nobody called | Raise *How sure he must be*, or change the phrase. |
+| "Couldn't start the call" | Open the Claude app, check that you are signed in and that voice mode works there, then Try again. |
+| It worked before a Claude update | Claude may have renamed its buttons. The names he looks for are at the top of `$Link` in `okay-claude.ps1`. The same goes for Claude in another language. |
+| He is gone | Look at the icon by the clock: *Show Norton*. He also hides for full-screen apps. |
+| He never moves | Choose *Walk around* in the menu. Also check Settings > Accessibility > Visual effects > Animation effects. |
+| The movement looks choppy | Over a remote connection every animation does. On the PC itself he moves with each refresh of the screen. |
+| Save does nothing | Use Chrome or Edge. Other browsers can't write files: there the page copies the data for you to paste in. |
 
 ## How it works
 
-`okay-claude.ps1` (Windows PowerShell, nothing installed) runs everything; `desk.cs` knows the window edges and the loudness (compiled when it starts).
-It finds the Claude app's own buttons through Windows accessibility by their English names ("Talk to Claude", "End call", ...) and presses them.
-**If a Claude update renames them, or the app is in another language, change the names at the top of `$Link`.** With no session open it uses
-`claude://code/continue?session=last`. With Windows' "Animation effects" off, he sits still.
+| File | What it is |
+|---|---|
+| `norton.html` | His design system: values, drawings, words, his letters, and the page that edits them. The only file you need to change. |
+| `okay-claude.ps1` | The app, in Windows PowerShell: hears the phrase, moves the cat, draws the cloud, presses Claude's buttons. |
+| `desk.cs` | Knows where the window edges are and how loud Claude is. Compiled when he starts. |
+| `start.cmd`, `stop.cmd` | On and off. |
+| `docs/` | The pictures in this guide. |
+| `vrl.json` | The design rules this project follows. |
 
-## Check it
+Norton is a small 3D model, a set of egg shapes under one lamp, drawn as pixels. When you save, the page draws every frame of every movement into one picture inside
+the file, and the app plays that picture. That is why he has real light and shadow, and still costs little to run.
 
-    powershell -NoProfile -ExecutionPolicy Bypass -File okay-claude.ps1 -Test     # the phrases in each installed voice, no microphone
-    powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Demo # every state on screen, starts no call
-    powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Snapshot <folder>   # the same, saved as pictures
+The Claude app is worked through Windows' accessibility names, the same way a screen reader would. With no session open he uses the link `claude://code/continue?session=last`.
 
-Checked 2026-12-30: 48 behaviours with pretend windows (dragging him off a wall or the ceiling too) and 10 on a real one (clicks reach the button he licks, he backs down its side and climbs up again); every state in pictures, with and without Windows' animations; the phrases in both voices; saving, reloading and
-a broken file; the page's dials, undo, painter, phone width and still mode. He moves with the screen's
-refresh: usually a step every 17 ms, now and then one around 40 (before: 31, and around 50). The load is the same as the version before it, side by side:
-18% of one processor core with an invisible Norton kept moving almost all the time, less when he rests. Known: a party hat loses a few pixels at the top while he pulls himself over an edge.
+**Check it yourself**
 
-Not checked yet: his mouth while Claude talks in a real call (it works with a test voice), hiding on full screen, Claude's words, a second screen (he stays on the main one),
-and a start right after a PC restart.
+```powershell
+# the wake phrases, spoken by each voice on this PC; uses no microphone
+powershell -NoProfile -ExecutionPolicy Bypass -File okay-claude.ps1 -Test
+```
 
-## Credits
+```powershell
+# every state on the screen; starts no call
+powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Demo
+```
 
-DialKit (the page's panel) is by Josh Puckett, MIT licence, inside `norton.html`.
+```powershell
+# every state, saved as pictures in a folder of your choice
+powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Snapshot C:\norton-pictures
+```
+
+## What has been checked, and what hasn't
+
+Checked on 30 December 2026, on one Windows 11 PC:
+
+- his behaviour on pretend windows (39 checks) and on a real one (10), such as clicks reaching the button he licks;
+- 54 spoken phrases in two voices: the right ones wake him, similar ones like "Okay Google" and "Okay, cloudy" don't;
+- every state of the cloud, in pictures;
+- the page: saving, undo, the panels, the painter with a keyboard, phone width, and with motion off.
+
+He usually takes a step every 17 ms. An earlier version, kept moving almost all the time, used about 18% of one processor core; he uses less when he rests.
+
+**Not checked yet:** his mouth while Claude talks in a real call (it works with a test voice), hiding for full screen, Claude's words, and a start right after a PC restart.
+
+**Known limits:** he stays on the main screen. The Claude app has to be in English. A party hat loses a few pixels while he pulls himself over an edge.
+
+## Licence and credits
+
+There is no licence yet. You can read the code and try Norton, but until a licence is added please ask before you copy him into something else or share a changed version.
+
+- Norton, his garden and his letters (*Norton Pixel*) were drawn for this project.
+- The settings panel is [DialKit](https://github.com/joshpuckett/dialkit) by Josh Puckett, MIT licence. The notice is inside `norton.html`.
+- Claude is a product of Anthropic. This project is not affiliated with or endorsed by them.

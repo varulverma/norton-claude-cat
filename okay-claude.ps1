@@ -39,7 +39,7 @@ if ($Stop) {
 if ($Start) {
     if (Get-Listener) { 'ALREADY RUNNING'; return }
     Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
-    foreach ($i in 1..30) { Start-Sleep -Milliseconds 400; if ((Get-State) -match 'listening for|live|no microphone') { Get-State; return } }
+    foreach ($i in 1..60) { Start-Sleep -Milliseconds 400; if ((Get-State) -match 'listening for|live|no microphone') { Get-State; return } }
     "NOT LISTENING YET, see $LogFile"; return
 }
 
@@ -113,6 +113,26 @@ $Calm = -not [System.Windows.SystemParameters]::ClientAreaAnimation   # Windows'
 '@
 $catWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 
+$g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $Scale = $g.DpiX / 96; $g.Dispose()
+$Size = [math]::Max(1.0, [math]::Round($D.look.size * $Scale)) / $Scale      # one of his pixels is a whole number of screen pixels, so he and his cloud stay crisp
+# His letters are in norton.html too. Windows only takes a font from a file, so each version gets its own folder.
+$letters = [regex]::Matches([regex]::Match([IO.File]::ReadAllText($DesignFile), '(?s)<style id="norton-font">(.*?)</style>').Value, 'font-weight:(\d+)[^}]*?base64,([^)]+)\)'); $FontUri = ''
+if ($letters.Count) {
+    $md5 = [Security.Cryptography.MD5]::Create(); $all = [Text.Encoding]::ASCII.GetBytes(-join ($letters | ForEach-Object { $_.Groups[2].Value }))
+    $dir = Join-Path $env:TEMP ('okay-claude-font-' + [BitConverter]::ToString($md5.ComputeHash($all), 0, 4).Replace('-', '')); $null = New-Item -ItemType Directory -Force $dir; $FontUri = ([Uri]"$dir\").AbsoluteUri
+    foreach ($m in $letters) { $f = Join-Path $dir "$($m.Groups[1].Value).ttf"; if (-not (Test-Path $f)) { [IO.File]::WriteAllBytes($f, [Convert]::FromBase64String($m.Groups[2].Value)) } }
+}
+# Corners climb in steps the size of his pixels, the same steps as on the page.
+function Get-Steps([double]$w, [double]$h, [double]$r) {
+    $n = [math]::Floor($r / $Size + 0.5); $a = @(for ($i = 0; $i -lt $n; $i++) { $v = $n - [math]::Floor([math]::Sqrt($n * $n - ($n - $i - 0.5) * ($n - $i - 0.5)) + 0.5); , @(($v * $Size), ($i * $Size)); , @(($v * $Size), (($i + 1) * $Size)) })
+    if (-not $a.Count) { $a = @(, @(0, 0)) }; $b = $a.Clone(); [array]::Reverse($b)
+    $all = @($b | ForEach-Object { , @($_[0], $_[1]) }) + @($a | ForEach-Object { , @(($w - $_[0]), $_[1]) }) + @($b | ForEach-Object { , @(($w - $_[0]), ($h - $_[1])) }) + @($a | ForEach-Object { , @($_[0], ($h - $_[1])) })
+    [System.Windows.Media.Geometry]::Parse('M ' + (($all | ForEach-Object { '{0},{1}' -f $_[0].ToString([Globalization.CultureInfo]::InvariantCulture), $_[1].ToString([Globalization.CultureInfo]::InvariantCulture) }) -join ' L ') + ' Z')
+}
+function Add-Steps($el, [double]$r) { $el.Tag = $r; $el.Add_SizeChanged({ param($s, $a) $s.Clip = Get-Steps $s.ActualWidth $s.ActualHeight $s.Tag }) }
+$tailRows = 'BFFFFFB', '.BFFFFB', '..BFFFB', '...BFFB', '....BBB'
+$tailXaml = foreach ($k in 'B', 'F') { '<Path Fill="{0}" Data="{1}"/>' -f $(if ($k -eq 'B') { $D.color.border } else { $D.color.cloud }), (-join $(for ($y = 0; $y -lt 5; $y++) { for ($x = 0; $x -lt 7; $x++) { if ($tailRows[$y][$x] -eq $k) { "M $x,$y h 1 v 1 h -1 Z " } } })) }
+
 # The cloud over his head. {{size.gap}} and the like are filled in from the design system.
 $ButtonIds = @($D.button.PSObject.Properties.Name)
 $buttons = foreach ($id in $ButtonIds) {
@@ -122,48 +142,49 @@ $buttons = foreach ($id in $ButtonIds) {
 $text = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Norton's cloud" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" SizeToContent="WidthAndHeight"
-        ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" FontFamily="{{type.family}}" FontSize="{{type.button}}">
+        ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" FontFamily="{{type.family}}" FontSize="{{type.button}}" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased" UseLayoutRounding="True">
   <Window.Resources>
     <Style TargetType="Button">
       <Setter Property="Height" Value="{{size.button}}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="{{size.buttonPad}},0"/><Setter Property="Margin" Value="0,0,{{size.gap}},0"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Grid><Border Background="{TemplateBinding Background}" CornerRadius="{{size.buttonRadius}}"/><Border x:Name="Over" Background="{{color.text}}" Opacity="0" CornerRadius="{{size.buttonRadius}}"/>
+        <Grid><Border x:Name="Rim" Background="{{color.border}}"/><Border x:Name="Face" Background="{TemplateBinding Background}" Margin="{{PIXEL}}"/><Border x:Name="Over" Background="{{color.text}}" Opacity="0" Margin="{{PIXEL}}"/>
           <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center">
             <TextBlock Text="{TemplateBinding Tag}" FontFamily="{{type.icons}}" FontSize="{{size.icon}}" VerticalAlignment="Center" Margin="0,0,7,0"/>
             <ContentPresenter VerticalAlignment="Center"/></StackPanel></Grid>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Opacity" Value="0.14"/></Trigger>
-          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Opacity" Value="0.26"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Opacity" Value="0.1"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Opacity" Value="0.2"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
   </Window.Resources>
   <StackPanel x:Name="Stage" Margin="6,6,6,0">
-    <Border Background="{{color.cloud}}" BorderBrush="{{color.border}}" BorderThickness="1" CornerRadius="{{size.cloudRadius}}" Padding="{{size.cloudX}},{{size.cloudY}}">
-      <StackPanel>
+    <Grid><Border x:Name="Rim" Background="{{color.border}}"/><Border x:Name="Face" Background="{{color.cloud}}" Margin="{{PIXEL}}"/>
+      <StackPanel Margin="{{size.cloudX}},{{size.cloudY}}">
         <StackPanel Orientation="Horizontal">
-          <Ellipse x:Name="Dot" Width="{{size.dot}}" Height="{{size.dot}}" Fill="{{color.live}}" Margin="0,2,8,0" VerticalAlignment="Center"/>
-          <TextBlock x:Name="Line" Foreground="{{color.text}}" FontSize="{{type.title}}" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive"/>
+          <Rectangle x:Name="Dot" Width="{{size.dot}}" Height="{{size.dot}}" Fill="{{color.live}}" Margin="0,2,8,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="Line" Foreground="{{color.text}}" FontSize="{{type.title}}" FontWeight="Bold" AutomationProperties.LiveSetting="Assertive"/>
         </StackPanel>
         <TextBlock x:Name="Sub" Foreground="{{color.quiet}}" FontSize="{{type.small}}" Margin="0,2,0,0" MaxWidth="{{size.wordsWidth}}" TextWrapping="Wrap" HorizontalAlignment="Left"/>
         <TextBlock x:Name="Words" Foreground="{{color.text}}" FontSize="{{type.words}}" Margin="0,8,0,0" Width="{{size.wordsWidth}}" TextWrapping="Wrap" HorizontalAlignment="Left"/>
         <StackPanel x:Name="Row" Orientation="Horizontal" Margin="0,{{size.row}},-{{size.gap}},0">BUTTONS</StackPanel>
       </StackPanel>
-    </Border>
-    <Path x:Name="Tail" Data="M 0,0 C 5,5 6,10 2,15 C 12,13 19,8 22,0 Z" Fill="{{color.cloud}}" HorizontalAlignment="Left" Margin="0,-1,0,0"/>
+    </Grid>
+    <Grid x:Name="Tail" HorizontalAlignment="Left"><Grid.LayoutTransform><ScaleTransform ScaleX="{{PIXEL}}" ScaleY="{{PIXEL}}"/></Grid.LayoutTransform>TAIL</Grid>
   </StackPanel>
 </Window>
 '@
-$text = [regex]::Replace($text, '\{\{(\w+)\.(\w+)\}\}', { param($m) $v = $D.($m.Groups[1].Value).($m.Groups[2].Value); [Security.SecurityElement]::Escape([Convert]::ToString($v, [Globalization.CultureInfo]::InvariantCulture)) })
-[xml]$xaml = $text.Replace('BUTTONS', $buttons -join '')
+$text = [regex]::Replace($text, '\{\{(\w+)\.(\w+)\}\}', { param($m) $v = $D.($m.Groups[1].Value).($m.Groups[2].Value); if ($m.Groups[1].Value -eq 'type') { $v = "$v".Replace('Norton Pixel', "$FontUri#Norton Pixel") }; [Security.SecurityElement]::Escape([Convert]::ToString($v, [Globalization.CultureInfo]::InvariantCulture)) })
+[xml]$xaml = $text.Replace('BUTTONS', $buttons -join '').Replace('TAIL', $tailXaml -join '').Replace('{{PIXEL}}', $Size.ToString([Globalization.CultureInfo]::InvariantCulture))
 $cloud = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 $ui = @{ Turn = $catWin.FindName('Turn'); Cat = $catWin.FindName('Cat'); Picture = $catWin.FindName('Picture'); Room = $catWin.FindName('Room') }
 foreach ($n in @('Stage', 'Dot', 'Line', 'Sub', 'Words', 'Row', 'Tail') + $ButtonIds) { $ui[$n] = $cloud.FindName($n) }
+Add-Steps $cloud.FindName('Rim') $D.size.cloudRadius; Add-Steps $cloud.FindName('Face') ($D.size.cloudRadius - $Size); Add-Steps $ui.Dot $Size
+foreach ($id in $ButtonIds) { $b = $ui[$id]; $null = $b.ApplyTemplate(); Add-Steps $b.Template.FindName('Rim', $b) $D.size.buttonRadius; foreach ($n in 'Face', 'Over') { Add-Steps $b.Template.FindName($n, $b) ($D.size.buttonRadius - $Size) } }
 foreach ($w in $catWin, $cloud) { $w.Add_SourceInitialized({ param($s, $a) [Desk]::SetKind((New-Object System.Windows.Interop.WindowInteropHelper $s).Handle, 0x08000080) }) }   # clickable, but a click never takes focus from what you're doing
 
-$g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $Scale = $g.DpiX / 96; $g.Dispose()
-# His drawings: one picture with every frame of every pose, made by norton.html. One of his pixels is a whole number of screen pixels, so he stays crisp.
-$Built = $D.built; $Size = [math]::Max(1.0, [math]::Round($D.look.size * $Scale)) / $Scale; $sheetBytes = [Convert]::FromBase64String($Built.sheet)
+# His drawings: one picture with every frame of every pose, made by norton.html.
+$Built = $D.built; $sheetBytes = [Convert]::FromBase64String($Built.sheet)
 $Sheet = New-Object System.Windows.Media.Imaging.BitmapImage; $Sheet.BeginInit(); $Sheet.CacheOption = 'OnLoad'; $Sheet.StreamSource = New-Object IO.MemoryStream (, $sheetBytes); $Sheet.EndInit(); $Sheet.Freeze()
 $Frames = @{}
 function Get-Frame([int]$i) {
@@ -232,7 +253,7 @@ function Move-Windows {
     $beside = $top -lt $area.Top                   # no room over his head (he is up near the top): the cloud goes next to him
     $left = $(if (-not $beside) { $cat.x - $w * 0.62 } elseif ($cat.x + $Body * 0.7 + $w -lt $area.Right) { $cat.x + $Body * 0.7 } else { $cat.x - $Body * 0.7 - $w })
     $left = [math]::Max($area.Left, [math]::Min($area.Right - $w, $left))
-    $ui.Tail.Opacity = [int](-not $beside); $ui.Tail.Margin = "$([math]::Round([math]::Max(24.0, [math]::Min($w - 60, $cat.x - $left - 24)))),-1,0,0"
+    $ui.Tail.Opacity = [int](-not $beside); $ui.Tail.Margin = "$([math]::Round([math]::Max(24.0, [math]::Min($w - 60, $cat.x - $left - 24)))),$(-$Size),0,0"
     $cloud.Left = [math]::Round($left); $cloud.Top = [math]::Round([math]::Max($area.Top, $top))
 }
 $cloud.Add_SizeChanged({ Move-Windows })
