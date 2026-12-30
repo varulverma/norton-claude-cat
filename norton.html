@@ -55,12 +55,15 @@
     "legs": 100
   },
   "does": {
+    "voice": "claude",
     "phrases": "okay claude, hey claude",
     "sensitivity": 0.6,
     "openOnCall": true,
     "captions": false,
     "hideFullScreen": true,
     "walk": true,
+    "roam": true,
+    "explore": true,
     "climb": true,
     "walls": true,
     "ceiling": true,
@@ -72,7 +75,8 @@
     "fall": true,
     "scare": true,
     "zoomies": true,
-    "wash": true
+    "wash": true,
+    "news": true
   },
   "motion": {
     "fade": 160,
@@ -90,7 +94,8 @@
     "playPause": 15,
     "fallChance": 45,
     "zoomEvery": 15,
-    "zoomFor": 7
+    "zoomFor": 7,
+    "newsAfter": 20
   },
   "color": {
     "cloud": "#FFFFFF",
@@ -184,41 +189,42 @@
     "drop": { "name": "Let go", "about": "Off the ceiling: he turns over and has his feet under him.", "frames": 14, "once": true, "ms": 380 }
   },
   "button": {
-    "talk": { "label": "Talk to Claude", "icon": "E720", "kind": "action" },
+    "talk": { "label": "Talk to {app}", "icon": "E720", "kind": "action" },
     "retry": { "label": "Try again", "icon": "E720", "kind": "action" },
     "mute": { "label": "Mute", "icon": "E720", "kind": "plain" },
     "unmute": { "label": "Unmute", "icon": "F781", "kind": "plain" },
-    "open": { "label": "Open Claude", "icon": "E8A7", "kind": "plain" },
-    "end": { "label": "End call", "icon": "E778", "kind": "danger" }
+    "open": { "label": "Open {app}", "icon": "E8A7", "kind": "plain" },
+    "end": { "label": "End call", "icon": "E778", "kind": "danger" },
+    "see": { "label": "Show me", "icon": "E8A7", "kind": "action" }
   },
   "state": {
     "idle": {
       "name": "Tapped",
       "when": "You tap him.",
       "line": "Hi, I'm {name}",
-      "sub": "Say \"Okay Claude\" any time, or press the button.",
+      "sub": "Say \"{phrase}\" any time, or press the button.",
       "buttons": ["talk"]
     },
     "deaf": {
       "name": "Tapped, not listening",
       "when": "You tap him while the wake phrase is off.",
       "line": "Hi, I'm {name}",
-      "sub": "I'm not listening for \"Okay Claude\" right now.",
+      "sub": "I'm not listening for \"{phrase}\" right now.",
       "buttons": ["talk"]
     },
     "starting": { "name": "Starting", "when": "He heard you, or you pressed the button.", "line": "Starting your call", "sub": "", "buttons": [] },
     "listening": {
       "name": "Listening",
-      "when": "The call is live and Claude is quiet.",
-      "line": "Claude is listening",
+      "when": "The call is live and the app is quiet.",
+      "line": "{app} is listening",
       "sub": "",
       "buttons": ["mute", "open", "end"],
       "live": true
     },
     "talking": {
       "name": "Talking",
-      "when": "Claude speaks. His mouth follows the loudness.",
-      "line": "Claude is talking",
+      "when": "The app speaks. His mouth follows the loudness.",
+      "line": "{app} is talking",
       "sub": "",
       "buttons": ["mute", "open", "end"],
       "live": true,
@@ -233,9 +239,9 @@
       "live": true
     },
     "mutedTalking": {
-      "name": "Muted, Claude talking",
-      "when": "Your microphone is off and Claude speaks.",
-      "line": "Claude is talking, your mic is off",
+      "name": "Muted, app talking",
+      "when": "Your microphone is off and the app speaks.",
+      "line": "{app} is talking, your mic is off",
       "sub": "",
       "buttons": ["unmute", "open", "end"],
       "live": true,
@@ -247,26 +253,50 @@
       "name": "Failed",
       "when": "The call didn't start.",
       "line": "Couldn't start the call",
-      "sub": "Try again, or start it in Claude itself.",
+      "sub": "Try again, or start it in {app} itself.",
       "buttons": ["retry"]
+    },
+    "agentAsk": {
+      "name": "An AI app needs you",
+      "when": "Codex, Antigravity, Claude or another app waits for your answer. He waves a paw.",
+      "line": "{agent} needs you",
+      "sub": "It is waiting for your answer.",
+      "buttons": ["see"]
+    },
+    "agentDone": {
+      "name": "An AI app is done",
+      "when": "It worked for a while and has finished.",
+      "line": "{agent} is done",
+      "sub": "Have a look when you like.",
+      "buttons": ["see"]
+    },
+    "agentWork": {
+      "name": "Tapped, an app is working",
+      "when": "You tap him while one of them works.",
+      "line": "Working: {agent}",
+      "sub": "I'll tell you when it needs you or is done.",
+      "buttons": ["talk"]
     }
   },
   "menu": {
-    "talk": "Talk to Claude",
+    "talk": "Talk to {app}",
     "end": "End call",
     "mute": "Mute",
     "unmute": "Unmute",
     "audio": "Audio settings",
-    "listen": "Listen for the phrase",
-    "deafen": "Stop listening for the phrase",
-    "stay": "Stay put",
-    "walk": "Walk around",
     "zoomies": "Zoomies!",
     "climb": "Go climbing!",
+    "stay": "Stay put",
+    "walk": "Walk around",
     "hide": "Hide {name}",
     "show": "Show {name}",
-    "words": "Show Claude's words (Windows Live Captions)",
     "edit": "Change {name} (design system)",
+    "listen": "Listen for the phrase",
+    "deafen": "Stop listening for the phrase",
+    "words": "Show {app}'s words (Windows Live Captions)",
+    "agents": "Tell me about other AI apps",
+    "none": "None found on this PC",
+    "boot": "Start with Windows",
     "quit": "Quit Okay Claude"
   },
   "built": {
@@ -396,8 +426,8 @@
   canvas { display:block } .px { image-rendering:pixelated } :focus-visible { outline:3px solid #14607a; outline-offset:5px }
   .skip { position:absolute; left:-999px } .skip:focus { left:12px; top:12px; z-index:9; background:#fff; padding:10px }
   /* The pixel frame: four hard shadows leave the corner pixel out, so every box is as square-cornered as he is */
-  .bar, nav, aside, main>section:not(#cat), .sheet, .card, .b, .stage, aside select, dialog, .board, .poses { box-shadow:0 -3px var(--ink),0 3px var(--ink),-3px 0 var(--ink),3px 0 var(--ink) }
-  nav, aside, main>section:not(#cat), .sheet { background:var(--paper); box-shadow:0 -3px var(--ink),0 3px var(--ink),-3px 0 var(--ink),3px 0 var(--ink),0 12px #2b153026 }
+  .bar, nav, aside, main>section:not(#start), .sheet, .card, .b, .stage, aside select, dialog, .board, .poses { box-shadow:0 -3px var(--ink),0 3px var(--ink),-3px 0 var(--ink),3px 0 var(--ink) }
+  nav, aside, main>section:not(#start), .sheet { background:var(--paper); box-shadow:0 -3px var(--ink),0 3px var(--ink),-3px 0 var(--ink),3px 0 var(--ink),0 12px #2b153026 }
   .bar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:18px; padding:12px 28px; background:var(--paper); box-shadow:0 3px var(--ink),0 9px #2b153026 } .bar b { display:flex; align-items:center; gap:12px }
   .bar output { margin-left:auto; color:var(--soft); text-align:right }
   .b { font:inherit; color:inherit; min-height:42px; padding:3px 15px; border:0; background:#fff; cursor:pointer } .b:not(:disabled) { box-shadow:0 -3px var(--ink),0 3px var(--ink),-3px 0 var(--ink),3px 0 var(--ink),inset 0 -6px #2b15301a }
@@ -408,7 +438,7 @@
   nav { position:sticky; top:114px; align-self:start; padding:15px 12px } nav a { display:block; padding:6px 12px; text-decoration:none; color:var(--ink) } nav a:hover { background:#e6f6d6 } nav a[aria-current] { background:var(--sun); font-weight:700 }
   aside { position:sticky; top:114px; align-self:start; max-height:calc(100vh - 150px); overflow:auto; padding:18px }
   aside select { font:inherit; color:inherit; width:calc(100% - 6px); min-height:42px; border:0; background:#fff; padding:0 10px; margin:9px 3px 15px }
-  main { min-width:0; display:grid; gap:60px } main>section, .sheet { position:relative; padding:33px 36px 42px; min-width:0 } main>section#cat { padding:0 } #cat h1 { font-size:80px; line-height:84px } #cat .lead { color:var(--ink) } .sheet { margin-top:30px } .sheet .stage { margin-top:3px } main>section:not(:first-child)::before { content:''; position:absolute; right:42px; top:calc(-3px - var(--fh)); width:15px; height:var(--fh); background:var(--flower) 0 0/100% 100%; image-rendering:pixelated }
+  main { min-width:0; display:grid; gap:60px } main>section, .sheet { position:relative; padding:33px 36px 42px; min-width:0 } .sheet { margin-top:30px } .sheet .stage { margin-top:3px } main>section:not(:first-child)::before { content:''; position:absolute; right:42px; top:calc(-3px - var(--fh)); width:15px; height:var(--fh); background:var(--flower) 0 0/100% 100%; image-rendering:pixelated }
   .end { height:420px; position:relative } .end canvas { position:absolute; left:50%; bottom:21px; margin-left:-108px }
   .head { display:flex; justify-content:space-between; gap:24px; align-items:start } .head .b { flex:none } .lead { max-width:62ch; color:var(--soft); margin-top:12px } .group { margin-top:42px } .group>h3 { margin-bottom:15px } .soft { color:var(--soft) }
   .stage { position:relative; height:432px; margin:27px 3px 0; background:#c4e6f7; overflow:hidden } #scene { position:absolute; left:0; bottom:0 } .stage[data-back=dark] { background:#23272b } .stage[data-back=white] { background:#fff } .stage[data-back=dark] #scene, .stage[data-back=white] #scene { display:none }
@@ -432,13 +462,30 @@
   dl { display:grid; grid-template-columns:270px minmax(0,1fr); margin:21px 0 0; border-top:3px solid var(--line) } dt,dd { margin:0; padding:15px 0; border-bottom:3px solid var(--line) } dt { font-weight:700; padding-right:24px } dd { color:var(--soft) }
   @media (max-width:1340px) { .wrap { grid-template-columns:minmax(0,1fr) 384px; gap:36px } nav { position:static; grid-column:1/-1; display:flex; flex-wrap:wrap; gap:3px 6px } }
   .see.ceiling { place-items:start center; padding-top:0 } .see.see.ceiling canvas { margin:-9px 0 0 } .see.walls { place-items:end } .see.see.walls canvas { margin:0 -26px 6px }
-  @media (max-width:900px) { html { scroll-padding-top:20px } h1 { font-size:40px; line-height:46px } h2 { font-size:30px; line-height:36px } .wrap { grid-template-columns:minmax(0,1fr); padding:24px 12px 0 } aside { position:static; max-height:none; order:2 } main { display:contents } main>section { order:3; margin-top:12px } main>section#cat { order:1; margin:0 } #cat h1 { font-size:40px; line-height:46px } nav { order:3 } main>section, .sheet { padding:24px 18px 30px } .bar { position:static; padding:12px 15px; flex-wrap:wrap } .bar output { order:9; width:100%; text-align:left; margin:0 } .head { flex-direction:column; gap:15px } .row,.row.n { grid-template-columns:42px minmax(0,1fr) auto } .row.n { grid-template-columns:minmax(0,1fr) auto } .row p { grid-column:1/-1 } .paint,dl { grid-template-columns:minmax(0,1fr) } dt { border:0; padding-bottom:0 } .see { overflow:auto } #pages .see>*, #organisms .see>*, #molecules .cb { zoom:.667 } #pages .see, #organisms .see { padding-inline:6px } .who { transform:translateX(-50%) scale(.667); transform-origin:bottom } .win { left:4%; right:4% } .chips>span { width:100% } }
+  @media (max-width:900px) { html { scroll-padding-top:20px } h1 { font-size:40px; line-height:46px } h2 { font-size:30px; line-height:36px } .wrap { grid-template-columns:minmax(0,1fr); padding:24px 12px 0 } aside { position:static; max-height:none; order:2 } main { display:contents } main>section { order:3; margin-top:12px } main>section#start { order:0; margin:0 } main>section#cat { order:1; margin:0 } nav { order:3 } main>section, .sheet { padding:24px 18px 30px } .bar { position:static; padding:12px 15px; flex-wrap:wrap } .bar output { order:9; width:100%; text-align:left; margin:0 } .head { flex-direction:column; gap:15px } .row,.row.n { grid-template-columns:42px minmax(0,1fr) auto } .row.n { grid-template-columns:minmax(0,1fr) auto } .row p { grid-column:1/-1 } .paint,dl { grid-template-columns:minmax(0,1fr) } dt { border:0; padding-bottom:0 } .see { overflow:auto } #pages .see>*, #organisms .see>*, #molecules .cb { zoom:.667 } #pages .see, #organisms .see { padding-inline:6px } .who { transform:translateX(-50%) scale(.667); transform-origin:bottom } .win { left:4%; right:4% } .chips>span { width:100% } }
   @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto } #sky canvas { animation-play-state:paused } }
-  #dials .dialkit-action { display:none }      /* DialKit's "Copy prompt" is for code; here Save to the app does that job */
-  /* DialKit, dressed for the garden: square, two-pixel letters, the same frame */
-  html body .dialkit-root.dialkit-root { --dial-radius:0px; --dial-row-height:45px; --dial-surface:#fff; --dial-surface-hover:#e6f6d6; --dial-surface-active:#ffe3a1; --dial-surface-subtle:#ead9bd; --dial-text-root:#2b1530; --dial-text-section:#2b1530; --dial-text-label:#4d3853; --dial-text-focus:#2b1530; --dial-icon:#2b1530; --dial-text-primary:#2b1530; --dial-text-secondary:#2b1530; --dial-text-tertiary:#65506b; --dial-border:#2b1530; --dial-border-hover:#fd9d2e; --dial-focus-ring:#14607a; --dial-glass-bg:#fffaec; --dial-dropdown-bg:#fffaec; --dial-backdrop-blur:0px; --dial-shadow:none; --dial-shadow-collapsed:none; --dial-shadow-dropdown:0 6px #2b153033; --row-line:#ead9bd }
-  .dialkit-root.dialkit-root :is(*, *::before, *::after) { border-radius:0 } .dialkit-root.dialkit-root :is(input,textarea,button,span,div,label) { font-family:var(--font); font-size:20px; font-weight:400; letter-spacing:0 } html[data-letters=plain] .dialkit-root.dialkit-root :is(input,textarea,button,span,div,label) { font-size:15px } .dialkit-root.dialkit-root textarea { line-height:26px; padding-block:0 }
-  #dials .dialkit-panel-inner { border:0; padding:0 } #dials .dialkit-toggle-thumb { box-shadow:none } #dials .dialkit-slider-handle { width:6px }
+  /* The walkthrough */
+  @media (min-width:901px) { #start h1 { font-size:80px; line-height:84px } } #start .lead { color:var(--ink) } main>section#start { padding:0 } #start .stage { height:390px } #tourback { position:absolute; left:0; bottom:0 } #tourtext { margin-top:24px; min-height:234px } #tourtext p { max-width:66ch; margin-top:12px } .steps { justify-content:space-between } .nums { display:flex; flex-wrap:wrap; gap:9px } .chips>.nums { width:auto; color:inherit } .nums .b { min-width:42px; padding:3px 0 }
+  .nums .b[aria-current] { background:var(--sun); font-weight:700 }
+  .tray { position:absolute; right:0; bottom:0; display:flex; align-items:center; gap:15px; height:36px; padding:0 15px; background:#23272b; color:#fff } .bezel { position:absolute; left:50%; top:0; bottom:0; width:18px; margin-left:-9px; background:var(--ink); box-shadow:inset 3px 0 #65506b,inset -3px 0 #65506b }
+  /* DialKit, dressed as one more part of this page: the same frame, rows, buttons and pixel arrows. Its own header (versions, speed) is hidden: Undo and the coats do that here. */
+  aside, .dialkit-root.dialkit-root { --down:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'%3E%3Cpath fill='%232b1530' d='M0 0h2v1h1v1h1v-1h1v-1h2v2h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1h-1z'/%3E%3C/svg%3E"); --frame:0 -3px var(--ink),0 3px var(--ink),-3px 0 var(--ink),3px 0 var(--ink); scrollbar-color:var(--ink) var(--line) }
+  html body .dialkit-root.dialkit-root { --dial-radius:0px; --dial-row-height:48px; --dial-row-gap:0px; --folder-gap:0px; --dial-surface:#fff; --dial-surface-hover:#e6f6d6; --dial-surface-active:#ffe3a1; --dial-surface-subtle:#ead9bd; --dial-text-root:#2b1530; --dial-text-section:#2b1530; --dial-text-label:#2b1530; --dial-text-focus:#2b1530; --dial-icon:#2b1530; --dial-text-primary:#2b1530; --dial-text-secondary:#2b1530; --dial-text-tertiary:#65506b; --dial-border:#2b1530; --dial-border-hover:#ffcf5c; --dial-focus-ring:#14607a; --dial-glass-bg:#fffaec; --dial-dropdown-bg:#fffaec; --dial-backdrop-blur:0px; --dial-shadow:none; --dial-shadow-collapsed:none; --dial-shadow-dropdown:none; --row-line:#ead9bd; --row-inset:12px; --surface:#fffaec }
+  .dialkit-root.dialkit-root :is(*, *::before, *::after) { border-radius:0 !important } .dialkit-root.dialkit-root :is(input,textarea,button,span,div,label) { font-family:var(--font); font-size:20px; font-weight:400; letter-spacing:0 } html[data-letters=plain] .dialkit-root.dialkit-root :is(input,textarea,button,span,div,label) { font-size:15px } .dialkit-root.dialkit-root textarea { line-height:26px; padding-block:0 }
+  aside label { font-weight:700 } aside select { appearance:none; background:#fff var(--down) right 15px center/21px 15px no-repeat; box-shadow:var(--frame),inset 0 -6px #2b15301a; cursor:pointer } aside select:hover { background-color:#e6f6d6 }
+  #dials :is(.dialkit-panel-wrapper,.dialkit-panel-inner,.dialkit-folder-root) { border:0; padding:0; margin:0 } #dials :is(.dialkit-panel-header,.dialkit-pin,.dialkit-tools) { display:none }
+  #dials .dialkit-folder:not(.dialkit-folder-root) { margin:3px 3px 24px; border:0; padding:0; box-shadow:var(--frame); background:#fff } #dials .dialkit-folder:not(.dialkit-folder-root)>.dialkit-folder-header { height:45px; padding:0 12px; margin:0; background:#c4e6f7 } #dials .dialkit-folder[data-open=true]:not(.dialkit-folder-root)>.dialkit-folder-header { box-shadow:0 3px var(--ink); margin-bottom:3px } #dials .dialkit-folder:not(.dialkit-folder-root)>.dialkit-folder-header:hover { background:#dcf0f8 }
+  .dialkit-root.dialkit-root .dialkit-folder-title { font-weight:700 } #dials .dialkit-folder .dialkit-folder-inner { gap:0; padding:0 } #dials .dialkit-folder-root>.dialkit-folder-content>.dialkit-folder-inner { padding:3px 0 0 }
+  #dials .dialkit-lock-row { border-bottom:3px solid var(--line); margin:0 } #dials .dialkit-folder-inner>:last-child { border-bottom:0 } #dials .dialkit-lock-row::after, #dials .dialkit-button::after { display:none }
+  #dials .dialkit-folder-root>.dialkit-folder-content>.dialkit-folder-inner>.dialkit-lock-row { margin:3px 3px 18px; border:0; box-shadow:var(--frame); overflow:visible }
+  #dials .dialkit-button { flex:none; width:auto; align-self:stretch; margin:3px 3px 24px; min-height:48px; background:var(--go); box-shadow:var(--frame),inset 0 -6px #2b15301a; overflow:visible } #dials .dialkit-button:hover { background:#ffb04f } #dials .dialkit-button:active { box-shadow:var(--frame),inset 0 6px #2b15301a }
+  .dialkit-root.dialkit-root :is(.dialkit-folder-icon,.dialkit-select-chevron) { width:21px; height:15px; padding:0; margin:0; rotate:0deg; transform:none; transition:none; background:var(--down) center/21px 15px no-repeat } .dialkit-root.dialkit-root :is(.dialkit-folder-icon,.dialkit-select-chevron)>* { display:none } #dials [data-open=false]>.dialkit-folder-header .dialkit-folder-icon { rotate:-90deg }
+  #dials .dialkit-slider-handle { width:9px; height:30px } #dials .dialkit-slider-hashmark { display:none }
+  .dialkit-root.dialkit-root .dialkit-segmented { padding:3px; gap:3px } .dialkit-root.dialkit-root .dialkit-segmented-pill { top:3px; bottom:3px; background:var(--sun); box-shadow:var(--frame); transition:none } .dialkit-root.dialkit-root .dialkit-segmented-button { padding:3px 9px } .dialkit-root.dialkit-root .dialkit-segmented-button[data-active=true] { font-weight:700 } #dials .dialkit-labeled-control .dialkit-segmented { margin-right:0 } #dials .dialkit-toggle-thumb { box-shadow:none }
+  .dialkit-root.dialkit-root .dialkit-color-swatch { flex:0 0 27px; width:27px; height:27px; margin-right:3px; border:0; box-shadow:var(--frame); transition:none; transform:none }
+  .dialkit-root.dialkit-root :is(.dialkit-color-popover,.dialkit-select-dropdown) { border:0; padding:6px; background:var(--paper); box-shadow:var(--frame),0 12px #2b153026 } .dialkit-root.dialkit-root .dialkit-color-popover { padding:12px } .dialkit-root.dialkit-root .dialkit-select-option[data-selected=true] { background:var(--sun); font-weight:700 }
+  .dialkit-root.dialkit-root :focus-visible { outline:3px solid #14607a; outline-offset:0 }
+  .dialkit-root.dialkit-root .dialkit-color-popover :is(.dialkit-color-mode-row,.dialkit-labeled-control,.dialkit-color-track-row:has(.dialkit-color-opacity)) { display:none } .dialkit-root .dialkit-color-popover input::-webkit-slider-runnable-track, .dialkit-root .dialkit-color-popover input::-webkit-slider-thumb { border-radius:0 !important }
 </style>
 <!-- Norton Pixel, his own letters. The app takes the font from here too. -->
 <style id="norton-font">
@@ -449,9 +496,9 @@
 <body>
 <a class="skip" href="#main">Skip to the design system</a>
 <div id="sky" aria-hidden="true"></div><canvas id="land" class="px" aria-hidden="true"></canvas>
-<header class="bar"><b><span id="mark"></span>Norton</b><output id="status" aria-live="polite"></output><button class="b" id="undo" disabled>Undo</button><button class="b" id="letters">Plain letters</button><button class="b" id="pause">Pause motion</button><button class="b main" id="save" disabled>Save to the app</button></header>
+<header class="bar"><b><canvas class="px" id="mark" data-head aria-hidden="true"></canvas>Norton</b><output id="status" aria-live="polite"></output><button class="b" id="undo" disabled>Undo</button><button class="b" id="letters">Plain letters</button><button class="b" id="pause">Pause motion</button><button class="b main" id="save" disabled>Save to the app</button></header>
 <div class="wrap">
-<nav aria-label="Design system"><a href="#cat">My cat</a><a href="#does">What he does</a><a href="#foundations">Foundations</a><a href="#atoms">Atoms</a><a href="#molecules">Molecules</a><a href="#organisms">Organisms</a><a href="#templates">Templates</a><a href="#pages">Pages</a><a href="#check">Check</a><a href="#decisions">Decisions</a></nav>
+<nav aria-label="Design system"><a href="#start">Start here</a><a href="#cat">My cat</a><a href="#does">What he does</a><a href="#foundations">Foundations</a><a href="#atoms">Atoms</a><a href="#molecules">Molecules</a><a href="#organisms">Organisms</a><a href="#templates">Templates</a><a href="#pages">Pages</a><a href="#check">Check</a><a href="#decisions">Decisions</a></nav>
 <main id="main"></main>
 <aside aria-label="Settings"><label for="level">Change</label><select id="level"></select><div id="dials"></div></aside>
 </div>
@@ -720,7 +767,8 @@ const $ = (q, el = document) => el.querySelector(q), $$ = (q, el = document) => 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const get = path => path.split('.').reduce((o, k) => o[k], D);
 const put = (path, v) => { const k = path.split('.'), last = k.pop(); k.reduce((o, x) => o[x], D)[last] = v };
-const say = s => s.replace(/\{name\}/g, D.look.name);
+const APPS = { claude: 'Claude', codex: 'Codex', antigravity: 'Antigravity' }, phrase = () => D.does.phrases.split(',')[0].trim().replace(/\b[a-z]/g, c => c.toUpperCase());
+const say = s => s.replace(/\{name\}/g, D.look.name).replace(/\{app\}/g, APPS[D.does.voice]).replace(/\{phrase\}/g, phrase()).replace(/\{agent\}/g, 'Codex');
 function pretty(v, pad = '') {      // short things stay on one line, so the block can be read and edited by hand too
   const one = JSON.stringify(v, null, 1).replace(/\n\s*/g, ' ').replace(/\[ /g, '[').replace(/ \]/g, ']');
   if (typeof v !== 'object' || v === null || one.length + pad.length < 150) return one;
@@ -761,7 +809,7 @@ const icon = code => String.fromCharCode(parseInt(code, 16) || 0x20), fam = (k =
 const unit = () => D.look.size, shape = (r, u = unit()) => `clip-path:${steps(r, u)};`;
 const dot = () => `<span aria-hidden="true" style="width:${D.size.dot}px;height:${D.size.dot}px;${shape(unit())}background:${D.color.live};flex:none"></span>`;
 function cbtn(id) { const b = D.button[id], c = D.color, s = D.size, u = unit(), [bg, fg] = { action: [c.action, c.onAction], danger: [c.danger, c.text] }[b.kind] || [c.button, c.text];
-  return `<span class="cb" style="${shape(s.buttonRadius)}background:${c.border};padding:${u}px"><span class="cb" style="${shape(s.buttonRadius - u)}height:${s.button - 2 * u}px;padding:0 ${s.buttonPad - u}px;background:${bg};color:${fg};font:${D.type.button}px/1 ${fam()}"><span aria-hidden="true" style="font:${s.icon}px/1 ${fam('icons')}">${icon(b.icon)}</span>${esc(b.label)}</span></span>` }
+  return `<span class="cb" style="${shape(s.buttonRadius)}background:${c.border};padding:${u}px"><span class="cb" style="${shape(s.buttonRadius - u)}height:${s.button - 2 * u}px;padding:0 ${s.buttonPad - u}px;background:${bg};color:${fg};font:${D.type.button}px/1 ${fam()}"><span aria-hidden="true" style="font:${s.icon}px/1 ${fam('icons')}">${icon(b.icon)}</span>${esc(say(b.label))}</span></span>` }
 const TAIL = ['BFFFFFB', '.BFFFFB', '..BFFFB', '...BFFB', '....BBB'];
 function cloud(id, words) { const s = D.state[id], c = D.color, z = D.size, t = D.type, u = unit();
   return `<div class="cloudbox"><div style="${shape(z.cloudRadius)}background:${c.border};padding:${u}px"><div class="cloud" style="${shape(z.cloudRadius - u)}background:${c.cloud};padding:${z.cloudY - u}px ${z.cloudX - u}px;color:${c.text};font-family:${fam()}"><span class="l" style="font-size:${t.title}px">${s.live ? dot() : ''}${esc(say(s.line))}</span>${s.sub ? `<span style="font-size:${t.small}px;line-height:1.4;color:${c.quiet};margin-top:3px;max-width:${z.wordsWidth}px">${esc(say(s.sub))}</span>` : ''}
@@ -810,14 +858,16 @@ const PANELS = {
     'Size and outline': { 'Screen px for each of his pixels': ['look.size', r(2, 6, 1)], Outline: ['look.outline', 1], 'Outline colour': ['look.outlineColor', col] }
   })],
   does: ['What he does', () => ({
+    'Calls go to': { App: ['does.voice', sel('claude', 'codex', 'antigravity')] },
     'Wake phrase': { 'Phrases, with commas': ['does.phrases', txt], 'How sure he must be': ['does.sensitivity', r(.4, .9, .01)] },
-    'On a call': { 'Open the cloud by itself': ['does.openOnCall', 1], "Show Claude's words": ['does.captions', 1] },
-    'Around the screen': { 'Hide for full screen': ['does.hideFullScreen', 1], Walks: ['does.walk', 1], 'Jumps onto windows': ['does.climb', 1], 'Climbs walls': ['does.walls', 1], 'Walks the ceiling': ['does.ceiling', 1], Naps: ['does.nap', 1], 'Washes his face': ['does.wash', 1], Blinks: ['does.blink', 1] },
+    'On a call': { 'Open the cloud by itself': ['does.openOnCall', 1], "Show the app's words": ['does.captions', 1] },
+    'Your other apps': { 'Tells you about them': ['does.news', 1], 'Done, only after, s': ['motion.newsAfter', r(0, 300, 5)] },
+    'Around the screen': { 'Hide for full screen': ['does.hideFullScreen', 1], Walks: ['does.walk', 1], 'Uses every screen': ['does.roam', 1], 'Explores a new screen': ['does.explore', 1], 'Jumps onto windows': ['does.climb', 1], 'Climbs walls': ['does.walls', 1], 'Walks the ceiling': ['does.ceiling', 1], Naps: ['does.nap', 1], 'Washes his face': ['does.wash', 1], Blinks: ['does.blink', 1] },
     Play: { 'Chases the cursor': ['does.play', 1], 'Licks window buttons': ['does.lick', 1], 'Plays with corners': ['does.corner', 1], 'Slips off corners': ['does.fall', 1], 'Gets scared': ['does.scare', 1], Zoomies: ['does.zoomies', 1] },
     Timing: { 'Walk, px a second': ['motion.walkSpeed', r(20, 200, 5)], 'Run, px a second': ['motion.runSpeed', r(150, 900, 10)], 'Climb, px a second': ['motion.climbSpeed', r(40, 300, 5)], 'Sits at least, s': ['motion.restMin', r(2, 120, 1)], 'Sits at most, s': ['motion.restMax', r(5, 300, 1)], 'Naps at least, s': ['motion.napMin', r(5, 300, 5)], 'Naps at most, s': ['motion.napMax', r(10, 900, 5)], 'Blinks every, s': ['motion.blinkEvery', r(1, 20, 1)], 'Sees the cursor from, px': ['motion.playReach', r(80, 600, 10)], 'Plays for, s': ['motion.playFor', r(2, 30, 1)], 'Then leaves it for, s': ['motion.playPause', r(5, 300, 5)], 'Slips, % of the time': ['motion.fallChance', r(0, 100, 5)], 'Zoomies about every, min': ['motion.zoomEvery', r(1, 120, 1)], 'Zoomies last, s': ['motion.zoomFor', r(2, 20, 1)], 'Cloud folds after, s': ['motion.closeAfter', r(3, 60, 1)], 'Cloud fades in, ms': ['motion.fade', r(0, 600, 10)] }
   })],
   foundations: ['Foundations', () => ({ Colour: Object.fromEntries(every(D.color, k => [words(k), ['color.' + k, col]])),
-    Type: { Family: ['type.family', txt], Title: ['type.title', r(12, 28, 1)], "Claude's words": ['type.words', r(12, 24, 1)], 'Button label': ['type.button', r(11, 22, 1)], 'Helper line': ['type.small', r(11, 20, 1)] },
+    Type: { Family: ['type.family', txt], Title: ['type.title', r(12, 28, 1)], 'Spoken words': ['type.words', r(12, 24, 1)], 'Button label': ['type.button', r(11, 22, 1)], 'Helper line': ['type.small', r(11, 20, 1)] },
     Space: { 'Cloud, sides': ['size.cloudX', r(8, 40, 1)], 'Cloud, top and bottom': ['size.cloudY', r(6, 40, 1)], 'Words to buttons': ['size.row', r(4, 32, 1)], 'Between buttons': ['size.gap', r(2, 20, 1)] } })],
   atoms: ['Atoms', () => ({ 'Light and shade': { 'Light, left or right': ['build.lightTurn', r(-80, 80, 1)], 'Light, height': ['build.lightUp', r(5, 85, 1)], Shine: ['build.shine', r(0, 100, 1)], Shade: ['build.shade', r(0, 100, 1)], 'Casts shadows on himself': ['build.shadow', 1] }, 'Cloud pieces': { 'Live dot': ['size.dot', r(5, 18, 1)], 'Icon size': ['size.icon', r(10, 26, 1)] } })],
   molecules: ['Molecules', () => ({ Button: { Height: ['size.button', r(28, 64, 1)], 'Side padding': ['size.buttonPad', r(6, 32, 1)], Corner: ['size.buttonRadius', r(0, 32, 1)] },
@@ -837,8 +887,10 @@ function showPanel(id) {
   if (!root) root = DialKit.createDialRoot({ target: $('#dials'), mode: 'inline', theme: 'light', defaultOpen: true, productionEnabled: true });
   dial = DialKit.createDialKit(PANELS[id][0], config(spec), { id: 'norton-' + id, onAction: surprise });
   dial.list = list;
-  dial.subscribe(v => { if (syncing) return; const now = list.map(([p, path]) => [path, tidy(deep(v, p))]).filter(([path, x]) => x !== undefined && x !== get(path)); if (now.length) change(() => now.forEach(([path, x]) => put(path, x)), now[0][0]) }, false);
+  dial.subscribe(v => { if (syncing) return; const now = list.map(([p, path]) => [path, tidy(deep(v, p))]).filter(([path, x]) => x !== undefined && x !== get(path)); if (!now.length) return; const was = D.does.voice;
+    change(() => { now.forEach(([path, x]) => put(path, x)); if (D.does.voice !== was && D.does.phrases === stock(was)) D.does.phrases = stock(D.does.voice) }, now[0][0]); if (D.does.voice !== was) syncPanel() }, false);      // another app: the phrase goes with it, unless you wrote your own
 }
+const stock = app => `okay ${app}, hey ${app}`;
 const tidy = v => typeof v === 'string' && /^#[0-9a-f]{8}$/i.test(v) ? v.slice(0, 7).toUpperCase() : typeof v === 'string' && HEX.test(v) ? v.toUpperCase() : v;
 function syncPanel() { if (!dial) return; syncing = true; for (const [p, path] of dial.list) if (tidy(deep(dial.values, p)) !== get(path)) dial.setValue(p.join('.'), get(path)); syncing = false }
 function preset(k) { if (k) change(() => Object.assign(D.look, PRESETS[k][1])); syncPanel() }
@@ -850,21 +902,43 @@ const CATUSE = { fur: 'Most of him. The lit side is made from it.', second: 'His
 const USE = { cloud: 'The cloud and its tail.', border: 'Keeps the cloud visible on a dark screen.', text: 'Every line in the cloud, and dark buttons.', quiet: 'The helper line.', button: 'Buttons that are not the main one.', action: 'The one main button. The same orange as his fur.', onAction: 'Its label.', danger: 'End call, and nothing else.', live: 'The dot that says a call is live.' };
 const partCards = () => `<div class="grid">${Object.keys(D.part).map(k => `<button class="card" data-part="${k}"><span class="see"><canvas class="px" data-raw="${k}"></canvas></span><span class="say"><b>${partName(k)}</b></span></button>`).join('')}</div>`, partName = k => k.startsWith('eye-') ? 'Eye, ' + words(k.slice(4)).toLowerCase() : words(k).replace('Mouth shut', 'Mouth, shut').replace('Mouth open', 'Mouth, open');
 const stage = { show: 'idle', back: 'day' }, POSES = [['walk', 'Walk'], ['jump', 'Jump'], ['climb', 'Climb'], ['play', 'Play'], ['zoom', 'Zoomies'], ['lick', 'Lick'], ['scare', 'Scare'], ['fall', 'Fall'], ['wash', 'Wash'], ['nap', 'Nap'], ['stretch', 'Stretch']];
-const DOES = { walk: 'walk', climb: 'jump', walls: 'climb', ceiling: 'ceil', nap: 'nap', wash: 'wash', blink: 'sit', play: 'play', lick: 'lick', corner: 'play', fall: 'fall', scare: 'scare', zoomies: 'run' };
-const HABITS = [['walk', 'Walks', "Along the taskbar or a window's top edge."], ['climb', 'Jumps', 'Crouches, leaps onto windows that are not maximised, and lands softly.'], ['walls', 'Climbs walls', 'Up the sides of the screen and of your windows, over the edge, or back down again.'], ['ceiling', 'Walks the ceiling', 'Now and then he goes on along the top of the screen, upside down, then lets go and lands on his feet. Up there, clicks go through him.'], ['nap', 'Naps', 'Curls up until he wakes or a call starts, then stretches.'], ['wash', 'Washes', 'Sits and cleans his face with a paw.'], ['play', 'Chases the cursor', 'Move it near him and he runs to it and bats at it. He stops when the cursor is on him, so you can always tap him.'], ['corner', 'Plays with corners', "At the end of a window's edge he bats at the corner."], ['fall', 'Slips', 'Disturb him at a corner and sometimes he falls off, lands and shakes it off.'], ['lick', 'Licks buttons', 'Leans over the edge and licks minimise or close. Clicks go straight through him to the button.'], ['scare', 'Gets scared', 'Minimise, close or maximise his window and he jumps and runs. Move or resize it and he puffs up and hangs on.'], ['zoomies', 'Zoomies', 'Now and then he races back and forth and over your windows. Also in the menu by the clock.']];
+const DOES = { walk: 'walk', roam: 'run', explore: 'jump', news: 'play', climb: 'jump', walls: 'climb', ceiling: 'ceil', nap: 'nap', wash: 'wash', blink: 'sit', play: 'play', lick: 'lick', corner: 'play', fall: 'fall', scare: 'scare', zoomies: 'run' };
+const HABITS = [['news', 'Tells you about other AI apps', 'Codex, Antigravity, Claude and others: he waves a paw when one needs you or is done after a longer job. Connect them in his menu by the clock.'], ['walk', 'Walks', "Along the taskbar or a window's top edge."], ['roam', 'Uses every screen', 'With more than one screen he walks from one to the next, hops the step when one sits higher, and climbs only where the last screen ends.'], ['explore', 'Explores a new screen', 'Plug one in and he runs over, looks both ways, walks to the far end, climbs its wall, tries a window, then has zoomies over all your screens.'], ['climb', 'Jumps', 'Crouches, leaps onto windows that are not maximised, and lands softly.'], ['walls', 'Climbs walls', 'Up the sides of the screen and of your windows, over the edge, or back down again.'], ['ceiling', 'Walks the ceiling', 'Now and then he goes on along the top of the screen, upside down, then lets go and lands on his feet. Up there, clicks go through him.'], ['nap', 'Naps', 'Curls up until he wakes or a call starts, then stretches.'], ['wash', 'Washes', 'Sits and cleans his face with a paw.'], ['play', 'Chases the cursor', 'Move it near him and he runs to it and bats at it. He stops when the cursor is on him, so you can always tap him.'], ['corner', 'Plays with corners', "At the end of a window's edge he bats at the corner."], ['fall', 'Slips', 'Disturb him at a corner and sometimes he falls off, lands and shakes it off.'], ['lick', 'Licks buttons', 'Leans over the edge and licks minimise or close. Clicks go straight through him to the button.'], ['scare', 'Gets scared', 'Minimise, close or maximise his window and he jumps and runs. Move or resize it and he puffs up and hangs on.'], ['zoomies', 'Zoomies', 'Now and then he races back and forth and over your windows. Also in the menu by the clock.']];
+// ---------------------------------------------------------------- the walkthrough: what he is for, how to use him, where to find him
+const TOUR = [
+  { t: 'What he is for', pose: 'sit', say: 'idle', b: ["{name} lives on your taskbar and on the edges of your windows. He does two jobs: he starts a voice call with {app} when you ask, and he tells you when an AI app needs you or is done.", 'The rest of the time he is a cat. He walks, climbs, naps and plays with your cursor, and he never takes a click meant for something else.'] },
+  { t: 'Switch him on', pose: 'stretch', tray: 1, b: ['Double-click <b>start.cmd</b> in his folder. A black window shows for a few seconds and closes by itself. Then he sits at the bottom right of your screen and his head is by the clock. If Windows hides it, press the small arrow there.', 'He runs by himself. {app} can be closed: you only need it for a call. To have him there every day, right-click his head and choose <b>Start with Windows</b>.'] },
+  { t: 'Tap him, drag him', pose: 'sit', say: 'idle', b: ['Tap him and his cloud opens. That is where every button is. Tap again and it folds, or it folds by itself after a few seconds.', 'Drag him anywhere. He lands on the window or taskbar below your cursor.'] },
+  { t: 'Start a call', pose: 'sit', say: 'listening', b: ['Say <b>"{phrase}"</b>, tap him and press <b>Talk to {app}</b>, or click his head by the clock. The {app} app has to be installed and signed in.', 'His cloud shows the call: mute, open {app}, end. His mouth moves while {app} talks. Your voice is recognised on this PC for the wake phrase only, and nothing is recorded.'] },
+  { t: 'Let him watch your AI apps', pose: 'play', say: 'agentAsk', b: ['He works with Claude, Codex, Antigravity, Cursor, Gemini CLI, Copilot CLI and OpenCode. Right-click his head, open <b>Tell me about other AI apps</b> and tick the ones you use.', 'A tick adds one line to that app\'s own settings, so it can tell him "working", "needs you" or "done". He never sees what you write or what it answers. Untick it and the line is gone.'] },
+  { t: 'More than one screen', pose: 'run', screens: 1, b: ['Plug in another screen and he runs over to explore it: he looks both ways, walks to the far end, climbs its wall and tries a window. Then he has zoomies over all your screens and settles down.', 'After that he uses them all. In Windows the screens have to be set to <b>Extend</b>.'] },
+  { t: 'Make him yours', pose: 'wash', b: ['Everything about him can be changed on this page: coat, eyes, collar, what he does, how fast, every word he says. Use the panel called <b>Change</b>.', 'Then press <b>Save to the app</b> and choose this file, norton.html, once. He comes back changed a few seconds later. Saving needs Chrome or Edge.'] },
+  { t: 'Find him or switch him off', pose: 'nap', tray: 1, b: ['His head by the clock is his menu. Right-click it to make him stay put, hide him, stop listening for the phrase, open this page again or quit.', 'To switch him off you can also double-click <b>stop.cmd</b>. To remove him, untick your AI apps and Start with Windows, quit, and delete his folder.'] }
+];
+const face = () => { const h = whole.built && whole.built.head; $$('[data-head]').forEach(e => { if (!h) return e.hidden = true; const c = document.createElement('canvas'); c.width = c.height = h[2]; c.getContext('2d').drawImage(frame('sit', 0), -h[0], -h[1]); show(e, c, 1) }) };      // his head, as it sits by the clock
+let nth = 0, meadow2 = '';
+function tour() { const t = TOUR[nth], st = $('#tour'), z = D.look.size, sit = !!t.say; if (!st) return;
+  $('#tourat').textContent = `Start here: step ${nth + 1} of ${TOUR.length}`; $('#tourtext').innerHTML = `<h2>${esc(say(t.t))}</h2>` + t.b.map(p => `<p>${say(p)}</p>`).join('');
+  $('.who', st).innerHTML = (sit ? cloud(t.say, WORDS) : '') + cat(t.pose, { move: 1, zoom: z, under: sit }); $('.who', st).style.marginBottom = -(D.grid.foot - 3) * z + 'px';
+  $('.extra', st).innerHTML = t.tray ? `<span class="tray"><canvas class="px" data-head></canvas><span>10:24</span></span>` : t.screens ? '<i class="bezel"></i>' : ''; face();
+  $$('[data-step]').forEach((b, i) => { b.toggleAttribute('aria-current', i === nth); i === nth && b.setAttribute('aria-current', 'step') }); $('[data-go="-1"]').disabled = !nth; $('[data-go="1"]').disabled = nth === TOUR.length - 1;
+  const key = [st.clientWidth, st.clientHeight].join(); if (key !== meadow2) { meadow2 = key; garden($('#tourback'), st.clientWidth / PX + 1, st.clientHeight / PX, { sky: true }) } }
 const chip = ([k, n]) => `<button class="b" data-show="${k}" aria-pressed="${k === stage.show}">${esc(n || D.state[k].name)}</button>`;
 
 function build() {
   const S = (id, h, lead, body, panel) => `<section id="${id}"><div class="head"><h2>${h}</h2>${panel ? `<button class="b" data-tune="${panel}">Change these</button>` : ''}</div><p class="lead">${lead}</p>${body}</section>`, G = (h, b) => `<div class="group"><h3>${h}</h3>${b}</div>`;
-  $('#main').innerHTML = `<section id="cat"><h1>${esc(D.look.name)}'s garden</h1><p class="lead">His whole design system lives here, from one pixel to the cat on your screen. Change him in the panel, press Save to the app, and the real cat changes.</p>
-    <div class="sheet"><div class="stage" data-back="${stage.back}" id="stage"><canvas class="px" id="scene" aria-hidden="true"></canvas><div class="task"></div><div class="win"><span aria-hidden="true"><i>&#xE921;</i><i>&#xE922;</i><i>&#xE8BB;</i></span></div><div class="who" id="who"></div></div>
+  $('#main').innerHTML = `<section id="start"><h1>${esc(D.look.name)}'s garden</h1><p class="lead">${esc(D.look.name)} is a cat who lives on your screen, starts your voice calls and tells you when an AI app needs you. Here is how to use him. Everything he is made of comes after it.</p>
+    <div class="sheet"><h2 class="small" id="tourat"></h2><div class="stage" id="tour"><canvas class="px" id="tourback" aria-hidden="true"></canvas><div class="extra" aria-hidden="true"></div><div class="who"></div></div><div id="tourtext" aria-live="polite"></div>
+    <div class="chips steps"><button class="b" data-go="-1">Back</button><span class="nums" role="group" aria-label="Steps">${TOUR.map((t, i) => `<button class="b" data-step="${i}" aria-label="Step ${i + 1}: ${esc(say(t.t))}">${i + 1}</button>`).join('')}</span><button class="b main" data-go="1">Next</button></div></div></section>
+    <section id="cat"><h2>My cat</h2><p class="lead">His whole design system is on this page, from one pixel to the cat on your screen. Change him in the panel, press Save to the app, and the real cat changes.</p>
+    <div class="stage" data-back="${stage.back}" id="stage"><canvas class="px" id="scene" aria-hidden="true"></canvas><div class="task"></div><div class="win"><span aria-hidden="true"><i>&#xE921;</i><i>&#xE922;</i><i>&#xE8BB;</i></span></div><div class="who" id="who"></div></div>
     <div class="chips" role="group" aria-label="What he does"><span>He can</span>${POSES.map(chip).join('')}</div><div class="chips" role="group" aria-label="On a call"><span>On a call</span>${['idle', 'starting', 'listening', 'talking', 'muted', 'folded', 'failed'].map(k => chip([k])).join('')}</div>
     <div class="chips" role="group" aria-label="Behind him"><span>Behind him</span>${[['day', 'Garden'], ['evening', 'Evening'], ['white', 'White window'], ['dark', 'Dark window']].map(([k, n]) => `<button class="b" data-back="${k}" aria-pressed="${k === stage.back}">${n}</button>`).join('')}</div>
-    <div class="group"><h2 class="small">Start from a coat</h2><div class="grid coats">${Object.entries(PRESETS).map(([k, p]) => `<button class="card" data-coat="${k}"><span class="see"><canvas data-coatpic="${k}"></canvas></span><span class="say"><b>${p[0]}</b></span></button>`).join('')}</div></div></div></section>` +
-  S('does', 'What he does', 'Two gestures and twelve habits. Each habit has its own switch.', `<dl><dt>Tap him</dt><dd>The cloud opens. Tap again and it folds.</dd><dt>Drag him</dt><dd>He goes where you put him, and lands on the window or taskbar below.</dd></dl><div class="grid mt" id="habits"></div><p class="soft mt">On a call he sits still beside the cloud. With Windows' animations switched off he does none of this.</p>`, 'does') +
+    <div class="group"><h2 class="small">Start from a coat</h2><div class="grid coats">${Object.entries(PRESETS).map(([k, p]) => `<button class="card" data-coat="${k}"><span class="see"><canvas data-coatpic="${k}"></canvas></span><span class="say"><b>${p[0]}</b></span></button>`).join('')}</div></div></section>` +
+  S('does', 'What he does', `Two gestures and ${HABITS.length} habits. Each habit has its own switch.`, `<dl><dt>Tap him</dt><dd>The cloud opens. Tap again and it folds.</dd><dt>Drag him</dt><dd>He goes where you put him, and lands on the window or taskbar below.</dd></dl><div class="grid mt" id="habits"></div><p class="soft mt">On a call he sits still beside the cloud. With Windows' animations switched off he does none of this.</p>`, 'does') +
   S('foundations', 'Foundations', 'The values everything else is built from.', G('Colours of the cloud', `<div class="rows">${Object.keys(D.color).map(k => `<div class="row"><span class="sw" data-sw="color.${k}"></span><b>${words(k)}</b><code data-v="color.${k}"></code><p>${USE[k]} <span data-ratio="${k}"></span></p></div>`).join('')}</div>`) +
     G('Colours of the cat', `<div class="rows">${['fur', 'second', 'white', 'eye', 'iris', 'nose', 'ear', 'collarColor', 'charmColor', 'wearColor', 'outlineColor'].map(k => `<div class="row"><span class="sw" data-sw="look.${k}"></span><b>${words(k)}</b><code data-v="look.${k}"></code><p>${CATUSE[k]}</p></div>`).join('')}</div>`) +
-    G('Type', `<div class="rows">${[['title', 'What is happening'], ['words', "Claude's words"], ['button', 'Button labels'], ['small', 'The helper line']].map(([k, n]) => `<div class="row n"><b data-type="${k}">${n}</b><span><span data-v="type.${k}"></span> px</span><p>${words(k)}</p></div>`).join('')}</div>`) +
+    G('Type', `<div class="rows">${[['title', 'What is happening'], ['words', 'What the app says'], ['button', 'Button labels'], ['small', 'The helper line']].map(([k, n]) => `<div class="row n"><b data-type="${k}">${n}</b><span><span data-v="type.${k}"></span> px</span><p>${words(k)}</p></div>`).join('')}</div>`) +
     G('Size and space', `<div class="rows">${Object.keys(D.size).map(k => `<div class="row n"><b>${words(k)}</b><span><span data-v="size.${k}"></span> px</span><span class="bar2" data-bar="${k}"></span></div>`).join('')}</div>`), 'foundations') +
   S('atoms', 'Atoms', 'The smallest pieces. He is a small 3D model drawn in square pixels. One lamp lights him, and every colour has five steps from lit to dark.', G('Colour steps', `<div class="grid">${Object.keys(TONES(D.look)).map(k => `<div class="card"><span class="ramp" data-ramp="${k}"></span><div class="say"><b>${{ fur: 'Fur', second: 'Shade and stripes', white: 'White', ear: 'Inner ear', collar: 'Collar', charm: 'Charm', wear: 'Accessory' }[k]}</b></div></div>`).join('')}</div>`) + G('Pieces of the cloud', `<div class="grid"><div class="card"><span class="see" data-live="dot"></span><div class="say"><b>Live dot</b><p>Always beside a word.</p></div></div><div class="card"><span class="see" data-live="icons"></span><div class="say"><b>Icons</b><p>Drawn in the same pixels as his letters. Always with a label.</p></div></div></div>`), 'atoms') +
   S('molecules', 'Molecules', 'Atoms that do one small job together. The parts of his face are painted by hand: click one to repaint it.', G('His face', partCards()) + G('Buttons', `<div class="grid">${Object.keys(D.button).map(k => `<div class="card"><span class="see" data-cbtn="${k}"></span><div class="say"><b>${words(k)}</b><p>${{ action: 'Main', plain: 'Plain', danger: 'Ends something' }[D.button[k].kind]}</p></div></div>`).join('')}</div>`), 'molecules') +
@@ -872,8 +946,8 @@ function build() {
   S('templates', 'Templates', 'His poses. Each is one movement of the same 3D cat, so a change to him changes them all.', `<div class="grid mt">${Object.entries(D.pose).map(([k, p]) => `<div class="card"><span class="see">${cat(k, { move: 1 })}</span><div class="say"><b>${esc(p.name)}</b><p>${esc(p.about)}</p></div></div>`).join('')}</div>`, 'templates') +
   S('pages', 'Pages', 'Every state of a call, as it appears on the screen.', `<div class="grid big mt">${Object.entries(D.state).map(([k, s]) => `<div class="card"><span class="see" data-page="${k}"></span><div class="say"><b>${esc(s.name)}</b><p>${esc(s.when)}</p></div></div>`).join('')}</div>`, 'pages') +
   S('check', 'Check', 'Runs on every change. A line marked "must fix" stops the save, so a mistake here can never break the app.', `<ul class="checks" id="checks"></ul>`) +
-  S('decisions', 'Decisions', 'Why he is the way he is.', `<dl><dt>A 3D cat drawn in pixels</dt><dd>30 December 2026. Asked for: as detailed as a reference picture, pixelated, 3D in its shading, smooth. A small 3D model is lit and drawn as pixels, so the shading is real and movement has as many frames as it needs. The first colours come from that picture; the drawing is his own.</dd><dt>Orange above, white below, a collar</dt><dd>Same day. The outline keeps the white half visible on a white window.</dd><dt>He climbs, and moves with the screen</dt><dd>Same day. Asked for: smoother movement, a proper jump, the side edges and the ceiling. He now takes one step for each picture the screen shows, his feet follow the ground he covers, and he gets up, turns round and gathers speed instead of switching. A jump is a crouch, a real arc and a soft landing. On the edges of the screen clicks go through him, and he drops when your cursor comes near, because close buttons and scrollbars live there.</dd><dt>No letters any more</dt><dd>The first Norton was made of typed letters. At this level of detail they turned into noise.</dd><dt>Three call buttons instead of four</dt><dd>Audio settings moved to the menu by the clock.</dd><dt>He never blocks a click</dt><dd>He holds still under the cursor so a tap works, and clicks pass through him while he licks a button.</dd><dt>Teal collar, gold bell</dt><dd>A placeholder until the real cat's photos arrive.</dd><dt>A garden, in his own pixels</dt><dd>Same day. Asked for: the page in the cat's pixel style, a pixel font, and a garden with a soft sky. One grid runs through all of it: his fur, the hills, the frames, the cloud he speaks with, its icons and the letters. The sky is the one smooth thing, so it stays behind everything.</dd><dt>Norton Pixel</dt><dd>The letters are drawn for him: capitals 7 pixels high, small letters 5, 10 to a line. They are sharpest at 20, 30, 40 and 60. The Plain letters button turns the page to Windows' own font.</dd><dt>One file</dt><dd>The app reads this page's own data, so the documentation can't drift from the cat.</dd><dt>DialKit</dt><dd>The panel is DialKit 3.0.2 by Josh Puckett (MIT), built into this file so it works offline.</dd></dl>`);
-  $('#end').innerHTML = cat('nap', { move: 1, zoom: 3 }); grow(); live();
+  S('decisions', 'Decisions', 'Why he is the way he is.', `<dl><dt>A 3D cat drawn in pixels</dt><dd>30 December 2026. Asked for: as detailed as a reference picture, pixelated, 3D in its shading, smooth. A small 3D model is lit and drawn as pixels, so the shading is real and movement has as many frames as it needs. The first colours come from that picture; the drawing is his own.</dd><dt>Orange above, white below, a collar</dt><dd>Same day. The outline keeps the white half visible on a white window.</dd><dt>He climbs, and moves with the screen</dt><dd>Same day. Asked for: smoother movement, a proper jump, the side edges and the ceiling. He now takes one step for each picture the screen shows, his feet follow the ground he covers, and he gets up, turns round and gathers speed instead of switching. A jump is a crouch, a real arc and a soft landing. On the edges of the screen clicks go through him, and he drops when your cursor comes near, because close buttons and scrollbars live there.</dd><dt>No letters any more</dt><dd>The first Norton was made of typed letters. At this level of detail they turned into noise.</dd><dt>Three call buttons instead of four</dt><dd>Audio settings moved to the menu by the clock.</dd><dt>He never blocks a click</dt><dd>He holds still under the cursor so a tap works, and clicks pass through him while he licks a button.</dd><dt>Teal collar, gold bell</dt><dd>A placeholder until the real cat's photos arrive.</dd><dt>He starts with a walkthrough</dt><dd>30 December 2026. Asked for: someone who has just installed him should see this page and learn from it what he is for. It opens by itself the first time he starts, and never again unless you open it.</dd><dt>He tells you about other AI apps</dt><dd>Same day. Asked for: Codex, Antigravity and others. Each app runs one small command of its own when it starts, waits or finishes. He gets that one word and nothing else, and only from apps you ticked. A quick answer is not news, and neither is an app whose window you are looking at.</dd><dt>The panel looks like the page</dt><dd>Same day. DialKit does the work underneath. Its header, with saved versions and an animation speed, is hidden: Undo and the coats do that job here.</dd><dt>A garden, in his own pixels</dt><dd>Same day. Asked for: the page in the cat's pixel style, a pixel font, and a garden with a soft sky. One grid runs through all of it: his fur, the hills, the frames, the cloud he speaks with, its icons and the letters. The sky is the one smooth thing, so it stays behind everything.</dd><dt>Norton Pixel</dt><dd>The letters are drawn for him: capitals 7 pixels high, small letters 5, 10 to a line. They are sharpest at 20, 30, 40 and 60. The Plain letters button turns the page to Windows' own font.</dd><dt>One file</dt><dd>The app reads this page's own data, so the documentation can't drift from the cat.</dd><dt>DialKit</dt><dd>The panel is DialKit 3.0.2 by Josh Puckett (MIT), built into this file so it works offline.</dd></dl>`);
+  $('#end').innerHTML = cat('nap', { move: 1, zoom: 3 }); meadow2 = ''; grow(); live();
 }
 const WORDS = "Here's the plan: I'll fix the loader first, then we can look at the colours together.";
 function live() {      // redraw every preview from the data
@@ -887,7 +961,7 @@ function live() {      // redraw every preview from the data
     $$('[data-page]').forEach(e => e.innerHTML = `<div style="display:grid;justify-items:center">${cloud(e.dataset.page, WORDS)}${cat('sit', { talk: D.state[e.dataset.page].mouth, under: true })}</div>`);
     $('#habits').innerHTML = HABITS.map(([k, n, t]) => `<div class="card ${D.does[k] ? '' : 'off'}">${DOES[k] ? `<div class="see ${k}">${cat(DOES[k], { move: 1 })}</div>` : ''}<div class="say"><b>${n}${D.does[k] ? '' : ' (off)'}</b><p>${t}</p></div></div>`).join('');
     $$('[data-ratio]').forEach(e => { const k = e.dataset.ratio; e.innerHTML = (PAIRS[k] || []).map(b => { const x = ratio(D.color[k], D.color[b]); return `<span class="${x >= 4.5 ? 'good' : 'bad'}">${x.toFixed(1)} to 1 on ${words(b).toLowerCase()}, ${x >= 4.5 ? 'passes' : 'too low'}.</span>` }).join(' ') });
-    scene(); plantStage(); if ($('#painter').open) board(); frames(true);
+    scene(); plantStage(); tour(); if ($('#painter').open) board(); frames(true);
   }
   $('#checks').innerHTML = (c.must.map(x => `<li class="bad"><b>Must fix:</b> ${esc(x)}</li>`).join('') + c.should.map(x => `<li><b>Look at this:</b> ${esc(x)}</li>`).join('')) || '<li class="good">All good. Nothing to fix.</li>';
   bad = c.must.length > 0; const dirty = JSON.stringify(D) !== disk; $('#save').disabled = !dirty || bad; $('#undo').disabled = !past.length;
@@ -909,6 +983,7 @@ function frames(force) {
   else if (s === 'jump') { const T = t % 1900, a = T - 240; $('canvas', who).dataset.at = paused ? .4 : a < 0 ? T / 240 * .3 : a < 520 ? .3 + .4 * a / 520 : Math.min(.999, .7 + .3 * (a - 520) / 280); y = !paused && a > 0 && a < 520 ? -4 * 88 * (a / 520) * (1 - a / 520) : 0; at.x = 0 }
   else if (s === 'play' && at.mouse !== null) { const d = at.mouse - at.x; at.dir = d > 0 ? 1 : -1; if (Math.abs(d) > 27 * z) at.x += Math.sign(d) * dt * D.motion.runSpeed * .5 } else if (s === 'fall') { const p = t % 1600 / 1600; at.x = half * .62; y = paused ? 0 : Math.min(120, p * p * 420) } else if (s === 'lick') at.x = st.clientWidth * .32 - 23 - 9 * z; else at.x = 0;
   const flip = ['walk', 'zoom', 'play', 'climb'].includes(s) && at.dir < 0; who.style.translate = `${at.x}px ${y}px`; const mine = $('canvas', who); if (mine) mine.style.transform = flip ? 'scaleX(-1)' : '';
+  if (TOUR[nth].screens) { const w = $('#tour .who'), W = $('#tour').clientWidth / 2 - 24 * z, p = paused ? .3 : t / 1000 * D.motion.walkSpeed * 3 / (2 * W) % 2; w.style.translate = (p < 1 ? -W + 2 * W * p : W - 2 * W * (p - 1)) + 'px 0'; $('canvas', w).style.transform = p < 1 ? '' : 'scaleX(-1)' } else $('#tour .who').style.translate = '';
   roam(now, dt);
   const until = performance.now() + (force ? 60 : 14); owing = 0;      // new drawings are spread over a few moments, so a dial never sticks
   $$('canvas[data-pose]').forEach(c => { const b = c.getBoundingClientRect(); if (b.bottom < 0 || b.top > innerHeight) return;
@@ -926,6 +1001,7 @@ let beat = 0; (function loop(n) { if (!document.hidden && !paused && !bad && n -
 let typing = '', typed = 0;
 function change(fn, key = '') { const now = Date.now(); if (!key || key !== typing || now - typed > 900) past.push(JSON.stringify(D)); typing = key; typed = now; fn(); live() }
 $('#main').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.step || b.dataset.go) { nth = b.dataset.step ? +b.dataset.step : Math.max(0, Math.min(TOUR.length - 1, nth + +b.dataset.go)); tour(); frames(true); if (b.disabled) $(`[data-step="${nth}"]`).focus() }
   if (b.dataset.show) { stage.show = b.dataset.show; t0 = performance.now(); $$('[data-show]').forEach(x => x.setAttribute('aria-pressed', x === b)); scene(); frames(true) }
   if (b.dataset.back) { stage.back = $('#stage').dataset.back = b.dataset.back; $$('button[data-back]').forEach(x => x.setAttribute('aria-pressed', x === b)); plantStage() }
   if (b.dataset.coat) preset(b.dataset.coat);
@@ -966,7 +1042,7 @@ async function save() { const tell = m => $('#status').textContent = m;
   } catch (e) { if (e.name === 'AbortError') live(); else { file = null; tell('Not saved: ' + e.message) } } }
 $('#save').onclick = save; addEventListener('beforeunload', e => { if (JSON.stringify(D) !== disk) e.preventDefault() });
 const letters = k => { document.documentElement.dataset.letters = k; $('#letters').textContent = k === 'plain' ? 'Pixel letters' : 'Plain letters'; try { localStorage.norton = k } catch {} }; $('#letters').onclick = () => letters(document.documentElement.dataset.letters === 'plain' ? 'pixel' : 'plain'); let kept0 = ''; try { kept0 = localStorage.norton } catch {} letters(kept0 === 'plain' ? 'plain' : 'pixel');
-fly(); build(); showPanel('cat'); let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { grow(); plantStage(); frames(true) }, 150) });
+fly(); build(); showPanel('cat'); let sized = 0; addEventListener('resize', () => { clearTimeout(sized); sized = setTimeout(() => { grow(); plantStage(); tour(); frames(true) }, 150) });
 const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) $$('nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + e.target.id)) }), { rootMargin: '-20% 0px -75%' }), watch = () => { seen.disconnect(); $$('section').forEach(s => seen.observe(s)) }; watch(); new MutationObserver(watch).observe($('#main'), { childList: true });
 </script>
 </body>

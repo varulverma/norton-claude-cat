@@ -1,10 +1,11 @@
-// desk.cs: what Norton needs to know about the screen. Window edges he can stand on, whether an app is full screen,
+// desk.cs: what Norton needs to know about the screen. The screens, window edges he can stand on, whether an app fills a screen,
 // and how loud one app is right now. Loudness is a single number from Windows' own volume mixer; no sound is captured.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
+public class Room { public string Id; public bool Main, Full; public double[] All, Work; }      // one screen: left, top, right, bottom, with and without its taskbar
 public class Perch { public IntPtr Window; public double Left, Right, Top; }
 
 public static class Desk
@@ -20,7 +21,10 @@ public static class Desk
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
+    public static string Front() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); try { return System.Diagnostics.Process.GetProcessById((int)p).ProcessName; } catch { return ""; } }      // the app you are using
+    public static void Show(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }      // to the front, back from the taskbar if it was minimised
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int size);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
@@ -37,13 +41,45 @@ public static class Desk
 
     public static void SetThrough(IntPtr h, bool on) { int s = GetWindowLong(h, -20); SetWindowLong(h, -20, on ? s | 0x20 : s & ~0x20); }      // clicks fall through
 
-    static RECT Frame(IntPtr h) { RECT r; if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) GetWindowRect(h, out r); return r; }      // the edge you see, without the shadow
+    // The edge you see, without the shadow. Windows gives that edge in real pixels, but everything else in the scale of the main screen, so on a screen with another scale it has to be converted.
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+    static RECT Frame(IntPtr h)
+    {
+        RECT r, seen, real; GetWindowRect(h, out r); if (DwmGetWindowAttribute(h, 9, out seen, 16) != 0) return r;
+        IntPtr was = SetThreadDpiAwarenessContext(new IntPtr(-3)); GetWindowRect(h, out real); if (was != IntPtr.Zero) SetThreadDpiAwarenessContext(was);
+        double k = real.R > real.L ? (double)(r.R - r.L) / (real.R - real.L) : 1;
+        r.L += (int)Math.Round((seen.L - real.L) * k); r.T += (int)Math.Round((seen.T - real.T) * k); r.R += (int)Math.Round((seen.R - real.R) * k); r.B += (int)Math.Round((seen.B - real.B) * k); return r;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct SCREEN { public int Size; public RECT All, Work; public int Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name; }
+    delegate bool EachScreen(IntPtr m, IntPtr dc, IntPtr r, IntPtr p);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, EachScreen f, IntPtr p);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool GetMonitorInfo(IntPtr m, ref SCREEN s);
+    static double[] Four(RECT r) { return new double[] { r.L, r.T, r.R, r.B }; }
+    public static Room[] Screens(bool look)      // every screen that is on. look: also whether a film, a game or slides fill it
+    {
+        List<Room> all = new List<Room>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate(IntPtr m, IntPtr dc, IntPtr r, IntPtr p)
+        {
+            SCREEN s = new SCREEN(); s.Size = Marshal.SizeOf(typeof(SCREEN)); if (!GetMonitorInfo(m, ref s)) return true;
+            all.Add(new Room { Id = s.Name, Main = (s.Flags & 1) != 0, All = Four(s.All), Work = Four(s.Work), Full = look && Filled(s.All) }); return true;
+        }, IntPtr.Zero);
+        return all.ToArray();
+    }
+    static bool Filled(RECT a) { return Fills(GetForegroundWindow(), a) || Fills(At((a.L + a.R) / 2, (a.T + a.B) / 2), a); }      // the window you use, or the one you see in the middle of that screen
+    static bool Fills(IntPtr h, RECT a)
+    {
+        if (h == IntPtr.Zero) return false; string kind = Kind(h); if (kind == "Progman" || kind == "WorkerW" || kind == "Shell_TrayWnd") return false;
+        RECT r; GetWindowRect(h, out r); return r.L == a.L && r.T == a.T && r.R == a.R && r.B == a.B;
+    }
     static string Kind(IntPtr h) { StringBuilder s = new StringBuilder(80); GetClassName(h, s, 80); return s.ToString(); }
     static bool Shown(IntPtr h) { int cloaked; return IsWindowVisible(h) && !IsIconic(h) && !(DwmGetWindowAttribute(h, 14, out cloaked, 4) == 0 && cloaked != 0); }
 
     // Every stretch of a window's top edge that can be seen. Windows come front to back, so whatever is in front hides what is behind.
-    public static Perch[] Perches(int me, double minWidth, double minTop, double maxTop)
+    // under: how far below the top of a screen he needs. above: how far over its taskbar.
+    public static Perch[] Perches(int me, double minWidth, double under, double above, bool every)
     {
+        Room[] rooms = Array.FindAll(Screens(false), delegate(Room q) { return every || q.Main; }); Array.Sort(rooms, delegate(Room p, Room q) { return p.All[0].CompareTo(q.All[0]); });
         List<Perch> found = new List<Perch>(); List<RECT> front = new List<RECT>();
         EnumWindows(delegate(IntPtr h, IntPtr p)
         {
@@ -52,14 +88,19 @@ public static class Desk
             string kind = Kind(h); if (kind == "Progman" || kind == "WorkerW" || kind == "Shell_TrayWnd") return true;
             RECT r = Frame(h); if (r.R - r.L < 40 || r.B - r.T < 40) return true;
             if ((GetWindowLong(h, -20) & 0x20) != 0) return true;      // an overlay that clicks fall through: nothing to stand on, hides nothing
-            if (!IsZoomed(h) && r.T >= minTop && r.T <= maxTop) foreach (double[] s in Seen(r, front, minWidth)) found.Add(new Perch { Window = h, Left = s[0], Right = s[1], Top = r.T });
+            if (!IsZoomed(h)) foreach (double[] s in Seen(r, front, minWidth, rooms, under, above)) found.Add(new Perch { Window = h, Left = s[0], Right = s[1], Top = r.T });
             front.Add(r); return true;
         }, IntPtr.Zero);
         return found.ToArray();
     }
-    static List<double[]> Seen(RECT r, List<RECT> front, double minWidth)
+    static List<double[]> Seen(RECT r, List<RECT> front, double minWidth, Room[] rooms, double under, double above)
     {
-        List<double[]> open = new List<double[]>(); open.Add(new double[] { Math.Max(0, r.L), Math.Min(GetSystemMetrics(0), r.R) });
+        List<double[]> open = new List<double[]>(); 
+        foreach (Room q in rooms)      // the parts of the edge that are on a screen, joined where two screens touch
+        {
+            if (r.T < q.Work[1] + under || r.T > q.Work[3] - above) continue; double a = Math.Max(q.All[0], r.L), b = Math.Min(q.All[2], r.R); if (b <= a) continue;
+            if (open.Count > 0 && a - open[open.Count - 1][1] < 2) open[open.Count - 1][1] = Math.Max(b, open[open.Count - 1][1]); else open.Add(new double[] { a, b });
+        }
         foreach (RECT f in front)
         {
             if (f.T > r.T || f.B < r.T) continue;
@@ -76,13 +117,6 @@ public static class Desk
     }
     // Where a window is now: left, top, right, bottom. Null when it is closed, minimised or maximised.
     public static double[] TopOf(IntPtr h) { if (!Shown(h) || IsZoomed(h)) return null; RECT r = Frame(h); return new double[] { r.L, r.T, r.R, r.B }; }
-
-    public static bool FullScreen()      // a film, a game or slides fill the main screen
-    {
-        IntPtr h = GetForegroundWindow(); if (h == IntPtr.Zero) return false;
-        string kind = Kind(h); if (kind == "Progman" || kind == "WorkerW" || kind == "Shell_TrayWnd") return false;
-        RECT r; GetWindowRect(h, out r); return r.L == 0 && r.T == 0 && r.R == GetSystemMetrics(0) && r.B == GetSystemMetrics(1);
-    }
 }
 
 public static class Loudness

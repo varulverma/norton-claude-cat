@@ -1,29 +1,33 @@
-# Norton, the cat who carries your Claude calls
+# Norton, the cat who carries your AI calls
 
 <p align="center"><img src="docs/norton-climbing.gif" width="650" alt="Norton walks across a garden, climbs the wall, walks upside down along the ceiling, drops and lands on his feet"></p>
 
 Norton is an orange and white pixel cat who lives on your Windows screen. He walks along the taskbar, climbs your windows and sometimes
 strolls across the ceiling. Say **"Okay Claude"** and he starts a voice call in the Claude desktop app, then sits with you while you talk.
+He also tells you when Claude, Codex, Antigravity or another AI app needs your answer or has finished a job. Got a second screen? He uses that too.
 
 He is free, nothing gets installed, and every part of him can be changed: his coat, his face, his habits, his words.
 
-> This is an unofficial personal project. It is not made by, or connected to, Anthropic.
+> This is an unofficial personal project. It is not made by, or connected to, Anthropic, OpenAI, Google or any other company named here.
 
 **The guide**
 
 1. [How he fits with Claude](#how-he-fits-with-claude)
 2. [Get him running](#get-him-running)
-3. [Start a call](#start-a-call)
-4. [His cloud, during a call](#his-cloud-during-a-call)
-5. [The icon and menu by the clock](#the-icon-and-menu-by-the-clock)
-6. [Everything he does](#everything-he-does)
-7. [Make him yours](#make-him-yours)
-8. [Things to try first](#things-to-try-first)
-9. [Privacy](#privacy)
-10. [When something isn't right](#when-something-isnt-right)
-11. [How it works](#how-it-works)
-12. [What has been checked, and what hasn't](#what-has-been-checked-and-what-hasnt)
-13. [Licence and credits](#licence-and-credits)
+3. [What you see, with or without Claude](#what-you-see-with-or-without-claude)
+4. [Start a call](#start-a-call)
+5. [His cloud, during a call](#his-cloud-during-a-call)
+6. [Codex, Antigravity and other AI apps](#codex-antigravity-and-other-ai-apps)
+7. [The icon and menu by the clock](#the-icon-and-menu-by-the-clock)
+8. [Everything he does](#everything-he-does)
+9. [More than one screen](#more-than-one-screen)
+10. [Make him yours](#make-him-yours)
+11. [Things to try first](#things-to-try-first)
+12. [Privacy](#privacy)
+13. [When something isn't right](#when-something-isnt-right)
+14. [How it works](#how-it-works)
+15. [What has been checked, and what hasn't](#what-has-been-checked-and-what-hasnt)
+16. [Licence and credits](#licence-and-credits)
 
 ---
 
@@ -46,7 +50,7 @@ When no call is on he is simply a cat.
 **You need**
 
 - Windows 10 or 11.
-- The [Claude desktop app](https://claude.ai/download), in English, signed in, with voice mode available.
+- For calls: the [Claude desktop app](https://claude.ai/download), in English, signed in, with voice mode available. Without it he is still a cat, and still watches your other AI apps.
 - An English speech recogniser in Windows, for the wake phrase: Settings > Time & language > Speech. Without it you can still start a call by tapping him.
 - A microphone on this PC. If you control the PC from somewhere else, your voice has to reach *its* microphone.
 
@@ -54,11 +58,35 @@ When no call is on he is simply a cat.
 
 1. Press the green **Code** button on this page, choose **Download ZIP**, and unpack it. Or clone the repo.
 2. Double-click **`start.cmd`**. After a few seconds Norton is on your taskbar.
-3. To stop him, double-click **`stop.cmd`**, or choose Quit in his menu.
+3. The very first time, his page opens in your browser. It begins with **Start here**, a walkthrough of eight short steps: what he is for, how to call, where to find him, how to switch him off.
+4. To stop him, double-click **`stop.cmd`**, or choose Quit in his menu.
 
-Windows may warn you about scripts that came from the internet. That is a good habit: `okay-claude.ps1` and `desk.cs` are all the code that runs, and you can read them first.
+<p align="center"><img src="docs/start.png" width="560" alt="The walkthrough, step 2 of 8, Switch him on: Norton stretches in his garden, with his head beside the clock on a small taskbar, and two short paragraphs below"></p>
 
-**Start him with Windows:** press <kbd>Win</kbd> + <kbd>R</kbd>, type `shell:startup`, and put a shortcut to `start.cmd` in the folder that opens. Delete the shortcut to undo it.
+You can open the page again whenever you like: *Change Norton* in his menu, or double-click `norton.html`.
+
+Windows may warn you about scripts that came from the internet. That is a good habit: `okay-claude.ps1`, `agents.ps1` and `desk.cs` are all the code that runs, and you can read them first.
+
+**Start him with Windows:** right-click his head by the clock and tick *Start with Windows*. Untick it to undo it.
+
+**Remove him:** untick your AI apps and *Start with Windows* in his menu, quit, and delete his folder. Two small leftovers are the folder `%LOCALAPPDATA%\Norton` and the files that start with `okay-claude` in `%TEMP%`.
+
+## What you see, with or without Claude
+
+Norton is his own small program. **Claude doesn't have to be open, and he doesn't start it** until you ask for a call. When he runs there is no window and nothing in the taskbar's row of apps, only:
+
+- **the cat**, at the bottom right of your main screen when he starts;
+- **his head by the clock**, which is his menu. Windows may keep it behind the small arrow.
+
+A black window shows for a few seconds while he starts and closes by itself. In Task Manager he is one *Windows PowerShell* process.
+
+You can also start him from PowerShell, in his folder:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File okay-claude.ps1 -Start
+```
+
+`-Status` in place of `-Start` says what he is doing, and `-Stop` ends him.
 
 ## Start a call
 
@@ -95,6 +123,44 @@ During a call he sits still beside the cloud. He is always visible then, even if
 
 **Claude's words in the cloud:** choose *Show Claude's words* in his menu. This uses Windows Live Captions, so Windows opens its own caption window too.
 
+## Codex, Antigravity and other AI apps
+
+You give an AI app a long job and go on with something else. Norton tells you when to come back.
+
+<p><img src="docs/agent-asks.png" width="330" alt="Norton under his cloud. It says: Codex needs you. It is waiting for your answer. The button is Show me"></p>
+
+| He says | When |
+|---|---|
+| **Codex needs you** | It waits for your answer or your permission. He waves a paw and the cloud stays until you tap him or go to the app. |
+| **Codex is done** | It finished a job of 20 seconds or more. A quick answer is not news. The cloud folds by itself. |
+| **Working: Codex** | You tap him while it is busy. |
+
+**Show me** brings the app's window to the front. He says nothing during a call, over a full-screen film, or when you are already looking at that app.
+
+**Connect an app:** right-click his head, open *Tell me about other AI apps* and tick it. Only apps found on your PC are listed. Then restart that app once.
+
+| App | Starts | Needs you | Done | Good to know |
+|---|:-:|:-:|:-:|---|
+| **Claude Code**, also inside the Claude desktop app | yes | yes | yes | |
+| **Codex**, in the ChatGPT desktop app and the CLI | yes | yes | yes | Codex asks you to trust the new hooks once. Type `/hooks` in Codex. |
+| **Antigravity**, app, CLI and IDE | yes | questions only | yes | It has no signal for a permission prompt. |
+| **Cursor** | yes | no | yes | It has no signal for waiting. |
+| **Gemini CLI** | yes | yes | yes | |
+| **GitHub Copilot CLI** | yes | yes | yes | |
+| **OpenCode** 1 | yes | yes | yes | |
+
+**What a tick does:** these apps can run a small command of yours at certain moments, called hooks. A tick adds that command to the app's own settings file, next to anything you already have there, and keeps
+a copy of the old file ending in `.before-norton`. Unticking takes it out again. The command writes one word (*work*, *ask* or *done*) to a file on your PC. It never reads what you typed or what the app answered.
+
+**Any other agent** that can run a command works too. Tick one app first, which creates the command, then let your agent run it with its own name:
+
+```powershell
+& "$env:LOCALAPPDATA\Norton\agent.cmd" my-agent done
+```
+
+**Voice calls with another app:** on his page, *What he does* > *Calls go to*, choose Codex or Antigravity instead of Claude. His words and the wake phrase follow, so it becomes "Okay Codex".
+This part is **new and has not been tried on a real call**: the button names come from those makers' help pages. If a call doesn't start, the names are in one list, `$VoiceApps` in `okay-claude.ps1`.
+
 ## The icon and menu by the clock
 
 <img src="docs/icons.png" width="156" alt="Three icons: Norton's head, his head with a red dot, his head in grey with a line through it">
@@ -114,6 +180,8 @@ Right-click it for the menu:
 | **Change Norton (design system)** | Opens his page, see [Make him yours](#make-him-yours). |
 | **Stop listening for the phrase** / **Listen for the phrase** | Lets go of the microphone, or takes it back. |
 | **Show Claude's words** | Claude's side of the call, written in the cloud. |
+| **Tell me about other AI apps** | The AI apps on this PC. Tick the ones he should watch. |
+| **Start with Windows** | Ticked: he is there every time you sign in. |
 | **Quit Okay Claude** | Stops everything. |
 
 Stay put, hidden and not listening last until you quit. After a restart he is back to normal.
@@ -151,9 +219,21 @@ Stay put, hidden and not listening last until you quit. After a restart he is ba
 - On the walls and ceiling of the screen, clicks go through him, and he lets go when your cursor comes near.
 - If Windows' *Animation effects* are off, he sits still and does none of this.
 
+## More than one screen
+
+Plug in another screen and he notices within a second or so. He runs over, looks both ways, walks to the far end, climbs its wall, tries a window, and then has zoomies over all your screens. After a nap he is his normal self, on every screen.
+
+- He walks from one screen to the next where they touch. If one sits higher, he hops the step.
+- He climbs walls only where your screens end, not in between.
+- A film fills one screen? He moves to another one.
+- Unplug the screen he is on and he drops onto one that is left.
+- In Windows the screens have to be set to **Extend** (<kbd>Win</kbd> + <kbd>P</kbd>). *Duplicate* counts as one screen.
+
+Two switches in **What he does** turn this off: *Uses every screen* and *Explores a new screen*.
+
 ## Make him yours
 
-<p align="center"><img src="docs/garden.png" alt="The page: Norton in a pixel garden under a soft blue sky, with a list of sections on the left and a panel of settings on the right"></p>
+<p align="center"><img src="docs/garden.png" alt="The page: Start here, with Norton in a pixel garden under a soft blue sky, a list of sections on the left and a panel of settings in the same pixel style on the right"></p>
 
 `norton.html` is his garden, and his whole design system in one file. It works offline.
 
@@ -179,13 +259,13 @@ Orange and white, Ginger all over, Tuxedo, Grey tabby, Calico, Siamese and Snow.
 | Panel | What is in it |
 |---|---|
 | **My cat** | His name. Coat: fur, stripes, white, how much white, and the pattern (stripes, plain, patches, points). Face: eye shape (big, bright, dots, small, happy), eye, iris, nose and ear colours, and ear shape (pointed, round, folded). Collar (band, bandana, bow) and charm (bell, tag). Wearing (party hat, crown, flower, glasses). Build: head, cheeks, ears, chubbiness, legs, tail. Size on the screen, and his outline. |
-| **What he does** | The wake phrases, and how sure he must be. Whether the cloud opens by itself and shows Claude's words. A switch for every habit. Every timing: walking, running and climbing speed, how long he sits and naps, how far he sees the cursor, how often he slips, how often he gets zoomies. |
+| **What he does** | Which app your calls go to. The wake phrases, and how sure he must be. Whether the cloud opens by itself and shows the app's words. Whether he tells you about other AI apps, and after how long a job. A switch for every habit. Every timing: walking, running and climbing speed, how long he sits and naps, how far he sees the cursor, how often he slips, how often he gets zoomies. |
 | **Foundations** | The colours, letters and spacing of his cloud. |
 | **Atoms** | The lamp that lights him, his shine and shadows, the live dot, the icon size. |
 | **Molecules** | The buttons: size, labels, colours, icons. **His face is painted here too:** click an eye, his nose or his mouth and paint it pixel by pixel. |
 | **Organisms** | The shape of the cloud, how he sits, and where the parts of his face go. |
 | **Templates** | Every movement: how long it takes and how many drawings it has. |
-| **Pages** | Every word he says and every line in his menu. `{name}` becomes his name. |
+| **Pages** | Every word he says and every line in his menu. `{name}` becomes his name, `{app}` the app you call and `{agent}` the AI app he talks about. |
 
 <p align="center"><img src="docs/painter.png" width="720" alt="The painter: his nose as large squares, a list of paints beside it, and four small Nortons that change as you paint"></p>
 
@@ -214,6 +294,7 @@ and if the file ever does break, he ignores it and keeps his last good look.
 - He lets go of the microphone while a call is on. What you say in a call goes to Claude, through Claude's own app.
 - His mouth follows one number, how loud the Claude app is, from Windows' volume mixer. No sound is recorded. He reads it only during a call.
 - With Claude's words on, he reads the text in the Live Captions window during a call and shows it. It is not saved.
+- From your other AI apps he gets one word each time: working, needs you or done. Only from the ones you ticked, and never what was written.
 - A small log, `%TEMP%\okay-claude.log`, holds times, scores and results. Never words.
 - If he ever mishears, a real call starts. You will see it: he sits up, the cloud opens and his icon gets a red dot. **End call** stops it.
 
@@ -224,7 +305,9 @@ and if the file ever does break, he ignores it and keeps his last good look.
 | He doesn't hear "Okay Claude" | Is the icon grey? Choose *Listen for the phrase*. Check the microphone in Windows' sound settings. Then lower *How sure he must be* in **What he does**. |
 | He wakes when nobody called | Raise *How sure he must be*, or change the phrase. |
 | "Couldn't start the call" | Open the Claude app, check that you are signed in and that voice mode works there, then Try again. |
-| It worked before a Claude update | Claude may have renamed its buttons. The names he looks for are at the top of `$Link` in `okay-claude.ps1`. The same goes for Claude in another language. |
+| It worked before a Claude update | Claude may have renamed its buttons. The names he looks for are in `$VoiceApps` in `okay-claude.ps1`. The same goes for Claude in another language. |
+| He says nothing about an AI app | Is it ticked in *Tell me about other AI apps*? Restart that app. In Codex, type `/hooks` and trust them. Jobs under 20 seconds are not announced. |
+| He stays on one screen | Press <kbd>Win</kbd> + <kbd>P</kbd> and choose *Extend*. |
 | He is gone | Look at the icon by the clock: *Show Norton*. He also hides for full-screen apps. |
 | He never moves | Choose *Walk around* in the menu. Also check Settings > Accessibility > Visual effects > Animation effects. |
 | The movement looks choppy | Over a remote connection every animation does. On the PC itself he moves with each refresh of the screen. |
@@ -236,7 +319,8 @@ and if the file ever does break, he ignores it and keeps his last good look.
 |---|---|
 | `norton.html` | His design system: values, drawings, words, his letters, and the page that edits them. The only file you need to change. |
 | `okay-claude.ps1` | The app, in Windows PowerShell: hears the phrase, moves the cat, draws the cloud, presses Claude's buttons. |
-| `desk.cs` | Knows where the window edges are and how loud Claude is. Compiled when he starts. |
+| `agents.ps1` | Connects other AI apps, and disconnects them. Run it by itself to see which are connected. |
+| `desk.cs` | Knows where the screens and window edges are and how loud Claude is. Compiled when he starts. |
 | `start.cmd`, `stop.cmd` | On and off. |
 | `docs/` | The pictures in this guide. |
 | `LICENSE` | What you may do with all this. |
@@ -269,15 +353,19 @@ powershell -NoProfile -STA -ExecutionPolicy Bypass -File okay-claude.ps1 -Snapsh
 Checked on 30 December 2026, on one Windows 11 PC:
 
 - his behaviour on pretend windows (39 checks) and on a real one (10), such as clicks reaching the button he licks;
+- several screens, as **pretend screens** (50 checks): side by side, higher, lower, three in a row, plugged in and pulled out at awkward moments;
+- his news about AI apps (20 checks), and connecting and disconnecting all seven on a pretend user folder: nothing that was there got lost;
+- the real OpenCode and the real Claude Code telling him about a turn (for Claude Code the turn ended in a sign-in error, so "needs you" was not seen for real);
 - 54 spoken phrases in two voices: the right ones wake him, similar ones like "Okay Google" and "Okay, cloudy" don't;
 - every state of the cloud, in pictures;
-- the page: saving, undo, the panels, the painter with a keyboard, phone width, and with motion off.
+- the page: the walkthrough with a keyboard, saving, undo, the panels, phone width, with motion off, and no faults from an automatic accessibility check.
 
 He usually takes a step every 17 ms. An earlier version, kept moving almost all the time, used about 18% of one processor core; he uses less when he rests.
 
-**Not checked yet:** his mouth while Claude talks in a real call (it works with a test voice), hiding for full screen, Claude's words, and a start right after a PC restart.
+**Not checked yet:** a real second screen, and screens with different display scales. Codex, Antigravity, Cursor, Gemini CLI and Copilot CLI for real: their hooks follow the makers' documentation.
+Voice calls with Codex or Antigravity. His mouth while Claude talks in a real call (it works with a test voice), hiding for full screen, Claude's words, and a start right after a PC restart.
 
-**Known limits:** he stays on the main screen. He was only checked at 100% display scale; at 125% his letters may look uneven. The Claude app has to be in English. A party hat loses a few pixels while he pulls himself over an edge.
+**Known limits:** he was only checked at 100% display scale; at 125% his letters may look uneven. The app he calls has to be in English. Two sessions of the same AI app count as one. A party hat loses a few pixels while he pulls himself over an edge.
 
 ## Licence and credits
 
@@ -292,4 +380,4 @@ Building your own desktop pet on this code? Go ahead, and draw your own animal.
 
 - Norton, his garden and his letters (*Norton Pixel*) were drawn for this project.
 - The settings panel is [DialKit](https://github.com/joshpuckett/dialkit) by Josh Puckett, MIT licence. The notice is inside `norton.html`.
-- Claude is a product of Anthropic. This project is not affiliated with or endorsed by them.
+- Claude is a product of Anthropic. Codex, ChatGPT, Antigravity, Gemini, Cursor, Copilot and OpenCode belong to their makers. This project is not affiliated with or endorsed by any of them.
