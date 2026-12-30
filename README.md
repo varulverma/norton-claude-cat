@@ -276,7 +276,7 @@ He usually takes a step every 17 ms. An earlier version, kept moving almost all 
 
 **Not checked yet:** his mouth while Claude talks in a real call (it works with a test voice), hiding for full screen, Claude's words, and a start right after a PC restart.
 
-**Known limits:** he stays on the main screen. The Claude app has to be in English. A party hat loses a few pixels while he pulls himself over an edge.
+**Known limits:** he stays on the main screen. He was only checked at 100% display scale; at 125% his letters may look uneven. The Claude app has to be in English. A party hat loses a few pixels while he pulls himself over an edge.
 
 ## Licence and credits
 
