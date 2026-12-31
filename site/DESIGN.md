@@ -78,3 +78,7 @@ Not checked: real phones, Safari, Firefox, a screen reader.
 31 December 2026: in the rehearsal call he puts his headphones on, and his microphone goes up when you mute. The red mark beside the words is gone. The 23 scripted checks passed again at 1440 and 390.
 
 The story is a second page, `../story.html`, made from `STORY.md`: how he was made, what changed on the way, and why: a side quest, because the designer loves cats.
+
+## Where it lives
+
+https://norton.varulverma.com, on Cloudflare Pages (project `norton-claude-cat`). It serves this repo as it is, with no build step there, and publishes every push to `main` by itself. So after a change: run `node site/build.mjs`, commit, push. Security headers are in `_headers`.
