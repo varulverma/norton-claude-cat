@@ -13,7 +13,7 @@ He is the same cat as on Windows, with the same `norton.html`, sounds and costum
 Debian, Ubuntu, Linux Mint, Pop!_OS:
 
 ```sh
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-xlib gir1.2-atspi-2.0 pulseaudio-utils libnotify-bin
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-xlib at-spi2-core gir1.2-atspi-2.0 pulseaudio-utils libnotify-bin
 ```
 
 Fedora:

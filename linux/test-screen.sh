@@ -30,5 +30,10 @@ xdotool mousemove $((X + WIDTH / 2)) $((Y + HEIGHT / 2)); sleep 0.3; xdotool cli
 xdotool mousemove 20 20; sleep 25; shot 6-by-himself
 python3 "$here/linux/norton.py" --status | grep -q '^Norton: here' || fail 'he is gone'
 if grep -E 'cat error|^.{21}error' "$log"; then fail 'there were errors'; fi
+python3 "$here/linux/pretend_claude.py" & sleep 2      # calls: he finds the buttons, presses them, mutes and hangs up
+(echo call; sleep 7; echo mute; sleep 4; echo end; sleep 8) | python3 "$here/linux/calls.py" claude > "$out/calls.txt" 2>&1 || true; cat "$out/calls.txt"
+grep -q '"result": "connected"' "$out/calls.txt" || fail 'the call did not start'
+grep -q '"live": true, "muted": true' "$out/calls.txt" || fail 'the call was not muted'
+tail -1 "$out/calls.txt" | grep -q '"live": false' || fail 'the call did not end'
 sh "$here/stop.sh" | grep -q stopped || fail 'he did not stop'
 echo 'ALL PASSED'

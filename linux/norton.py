@@ -84,7 +84,7 @@ def extras():
     out = []
     try:
         import gi; gi.require_version('Atspi', '2.0')
-    except (ImportError, ValueError): out.append('Calls: install gir1.2-atspi-2.0 (Fedora: at-spi2-core)')
+    except (ImportError, ValueError): out.append('Calls: install at-spi2-core and gir1.2-atspi-2.0 (Fedora, Arch: at-spi2-core)')
     if not shutil.which('claude-desktop'): out.append('Calls: the Claude desktop app is not installed')
     if not any(map(shutil.which, ('pw-play', 'paplay', 'aplay'))): out.append('Sounds: install pulseaudio-utils or alsa-utils')
     if not indicator(): out.append('An icon in the panel: install gir1.2-ayatanaappindicator3-0.1. Right-clicking him opens the same menu')

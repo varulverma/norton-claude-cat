@@ -476,7 +476,7 @@ class App:
         if 'result' in s: self.call_over(s['result'] == 'connected', s.get('why', ''))
     def link_ended(self, why):
         norton.log(f'call link stopped: {why}'); self.link, self.live, self.linked = None, False, True
-        if self.starting: self.call_over(False, "Calls need AT-SPI. Install gir1.2-atspi-2.0 (Fedora: at-spi2-core)." if 'Atspi' in why else why[-200:])
+        if self.starting: self.call_over(False, "Calls need AT-SPI. Install at-spi2-core and gir1.2-atspi-2.0 (Fedora, Arch: at-spi2-core), then log in again." if 'atspi' in why.lower().replace('-', '') else why[-200:])
     def start_call(self, how):
         if not self.cat.calls or self.starting or self.live: return
         norton.log(how); self.starting, self.call_by = True, time.monotonic() + 75; self.stop_ears(); self.cat.set_mood('starting')
