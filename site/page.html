@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#8CCBF0">
 <link rel="icon" href="site/icon.png" type="image/png"><link rel="apple-touch-icon" href="site/icon-180.png">
 <link rel="stylesheet" href="site/site.css">
-<script>try { if (localStorage.norton === 'plain') document.documentElement.dataset.letters = 'plain' } catch {}</script>
+<script>{ let k = 'round'; try { k = localStorage.nortonLetters || k } catch {} const d = document.documentElement.dataset, f = { plain: 'https://api.fontshare.com/v2/css?f[]=clash-display@1&display=swap', round: 'https://fonts.googleapis.com/css2?family=Gluten:wght@100..900&display=swap' }[k]; if (f) { d.letters = 'plain'; document.head.insertAdjacentHTML('beforeend', `<link id="face-${k}" rel="stylesheet" href="${f}">`) } if (k === 'round') d.face = k }</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Norton","description":"A pet that lives with you and Claude on your Windows screen and picks up your voice calls.","operatingSystem":"Windows 10, Windows 11","applicationCategory":"UtilitiesApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Varul Verma"},"url":"https://norton.varulverma.com/"}</script>
 </head>
 <body>
@@ -24,7 +24,7 @@
 <header id="crown">
   <a class="varul" href="https://varulverma.com/" aria-label="Varul Verma, who made him"><img src="site/varul-cap.svg" width="60" height="60" alt=""><img src="site/varul-hair.svg" width="60" height="60" alt=""></a>
   <a class="brand" href="#top" aria-label="Norton, back to the top"><canvas class="px" width="34" height="46" aria-hidden="true"></canvas></a>
-  <div class="right"><button id="aa" aria-label="Smooth letters" title="Smooth letters" aria-pressed="false">Aa</button><a class="b docs" href="#docs"><i data-icon="book" data-px="2" aria-hidden="true"></i>Docs</a><a class="b main get" href="https://github.com/varulverma/norton-claude-cat/archive/refs/heads/main.zip"><span><i data-icon="down" data-px="2" aria-hidden="true"></i>Download</span></a></div>
+  <div class="right"><button id="aa" aria-label="Smooth letters" title="Smooth letters">Aa</button><a class="b docs" href="#docs"><i data-icon="book" data-px="2" aria-hidden="true"></i>Docs</a><a class="b main get" href="https://github.com/varulverma/norton-claude-cat/archive/refs/heads/main.zip"><span><i data-icon="down" data-px="2" aria-hidden="true"></i>Download</span></a></div>
 </header>
 
 <main>

@@ -97,7 +97,7 @@ Windows may warn you about scripts that came from the internet. That is a good h
 
 **Start him with Windows:** right-click his head by the clock and tick *Start with Windows*. Untick it to undo it.
 
-**Remove him:** untick your AI apps and *Start with Windows* in his menu, quit, and delete his folder. Two small leftovers are the folder `%LOCALAPPDATA%\NortonCat` (his volume, his size and his last good look) and the files that start with `okay-claude` in `%TEMP%` (the log and his letters). If you connected an AI app and changed its settings afterwards, the copy ending in `.before-norton` stays next to them.
+**Remove him:** untick your AI apps and *Start with Windows* in his menu, quit, and delete his folder. Two small leftovers are the folder `%LOCALAPPDATA%\NortonCat` (his volume, his size, whether voice calls are on and his last good look) and the files that start with `okay-claude` in `%TEMP%` (the log and his letters). If you connected an AI app and changed its settings afterwards, the copy ending in `.before-norton` stays next to them.
 
 ## What you see, with or without Claude
 
@@ -221,13 +221,14 @@ Right-click it, or right-click Norton himself, for the menu:
 | **Volume** | How loud his cat sounds are, from 5% to 100%, or **Off**. He starts **Off**. |
 | **Size** | Makes everything smaller or bigger together: him, his buttons, his words and the fish. 50% to 300%. He changes on the spot and his feet stay where they are. There are only sizes that keep him sharp, so a screen with another display scale has other steps. Below 100% his words and buttons keep their size, so you can still read and hit them. |
 | **Change Norton (design system)** | Opens his page, see [Make him yours](#make-him-yours). |
+| **Voice calls with Claude** | Ticked: he starts calls. Untick it and he is just your cat: he lets go of the microphone, his Talk button goes, and he no longer looks for a call in the Claude app. Not during a call. News from AI apps, Claude too, has its own ticks below. |
 | **Stop listening for the phrase** / **Listen for the phrase** | Lets go of the microphone, or takes it back. |
 | **Show Claude's words** | Claude's side of the call, written over his head. |
 | **Tell me about other AI apps** | The AI apps on this PC. Tick the ones he should watch. |
 | **Start with Windows** | Ticked: he is there every time you sign in. |
 | **Quit Okay Claude** | Stops everything. |
 
-Stay put, hidden and not listening last until you quit. After a restart he is back to normal. Volume, size and his costume are remembered.
+Stay put, hidden and not listening last until you quit. After a restart he is back to normal. Volume, size, his costume and whether voice calls are on are remembered.
 
 ## Everything he does
 
@@ -283,9 +284,11 @@ After a few taps he has had enough of the ball, until you pick it up again. Pres
 His sound starts off. Right-click him, open *Volume* and pick a number, and he answers with a meow.
 
 He meows a lot, like the real one: by himself every minute or two, when you tap him or pick him up, and when you come back. He purrs, chirps before he pounces, crunches his fish, hisses when his window goes, and lands with a soft thud from high up.
+
+His costumes have sounds too. Each show has its own from the first puff of the cloud to the end: the jetpack roars round its loop, the ship hums down its beam, the knight's sword rings when it lands. After that they go with what he does in them: when you swing him, when he comes down, and when he shows off. A costume you make yourself gets the sounds of the parts you gave it.
 For a meeting in another app, choose *Off* first: he doesn't know about those. *How often he meows* is on his page under **What he does**. **He makes no sound on a call he started with Claude or another AI app, while he is hidden, or while a film or a game fills the screen he hides from.**
 
-Want the sound of your own cat? Record it as a 16-bit WAV and put it in the `sounds` folder, next to or in place of the ones there. The name says when he uses it: `meow-1.wav`, `meow-2.wav` and so on, `purr.wav`, `chirp.wav`, `hiss.wav`, `thud.wav`, `crunch.wav`. Then restart him.
+Want the sound of your own cat? Record it as a 16-bit WAV and put it in the `sounds` folder, next to or in place of the ones there. The name says when he uses it: `meow-1.wav`, `meow-2.wav` and so on, `purr.wav`, `chirp.wav`, `hiss.wav`, `thud.wav`, `crunch.wav`. The costume sounds are there as well: `come-loop.wav` is the jetpack's show, `metal-land.wav` is the knight landing. Then restart him.
 
 **He keeps out of your way**
 
@@ -368,7 +371,7 @@ Norton himself, Bright orange, Ginger all over, Tuxedo, Grey tabby, Calico, Siam
 
 The page looks after you a little. **Check** lists what could go wrong, such as text that is hard to read or a wake phrase that is too short. A real mistake stops the save,
 and if the file ever does break, he ignores it and keeps his last good look.
-**Smooth letters** changes the page to the font Clash Display (it comes from fontshare.com, so your browser asks that site for it the first time; without internet you get Windows' normal font), and **Pause motion** makes everything still.
+The page opens in the round font Gluten. The button beside Undo changes it: **Pixel letters** is Norton's own lettering, **Smooth letters** is Clash Display, and **Round letters** is Gluten again (Gluten comes from Google Fonts and Clash Display from fontshare.com, so your browser asks that site for it; without internet you get Windows' normal font), and **Pause motion** makes everything still.
 
 ## Things to try first
 
@@ -397,13 +400,13 @@ and if the file ever does break, he ignores it and keeps his last good look.
 - To know that you are away he asks Windows one thing: how many seconds ago the last key or mouse move was. Not which key.
 - A small log, `%TEMP%\okay-claude.log`, holds times, scores and results. Never what was said.
 - If he ever mishears, a real call starts. You will see it: he sits up, his buttons appear and his icon gets a red dot. **End call** stops it.
-- His page asks the internet for nothing, with one exception: press **Smooth letters** and it gets that font from fontshare.com.
+- His page asks the internet for one thing only, its letters: Gluten from Google Fonts when it opens, and Clash Display from fontshare.com if you press **Smooth letters**. Press **Pixel letters** and from then on it asks for nothing.
 
 ## When something isn't right
 
 | What you see | What to do |
 |---|---|
-| He doesn't hear "Okay Claude" | Is the icon grey? Choose *Listen for the phrase*. Check the microphone in Windows' sound settings. Then lower *How sure he must be* in **What he does**. |
+| He doesn't hear "Okay Claude" | Is the icon grey? Tick *Voice calls with Claude*, or choose *Listen for the phrase*. Check the microphone in Windows' sound settings. Then lower *How sure he must be* in **What he does**. |
 | He wakes when nobody called | Raise *How sure he must be*, or change the phrase. |
 | "Couldn't start the call" | Open the Claude app, check that you are signed in and that voice mode works there, then Try again. |
 | It worked before a Claude update | Claude may have renamed its buttons. The names he looks for are in `$VoiceApps` in `okay-claude.ps1`. The same goes for Claude in another language. |
@@ -484,6 +487,7 @@ He usually takes a step every 17 ms. An earlier version, kept moving almost all 
 Building your own desktop pet on this code? Go ahead, and draw your own animal.
 
 - Norton, his garden and his letters (*Norton Pixel*) were drawn for this project.
-- His sounds are real cats, from [BigSoundBank](https://bigsoundbank.com) by Joseph Sardin, public domain (CC0): sounds 98, 436, 1114, 1882, 1889, 1891, 1895 and 1897, cut and some made a little deeper. The thud was made for this project.
+- *Gluten*, the Round letters, is by Etcetera Type Co, under the SIL Open Font License. It is not in this repo: the page gets it from Google Fonts.
+- His sounds are real cats, from [BigSoundBank](https://bigsoundbank.com) by Joseph Sardin, public domain (CC0): sounds 98, 436, 1114, 1882, 1889, 1891, 1895 and 1897, cut and some made a little deeper. The thud was made for this project, and so were the costume sounds: `sounds/make-costumes.py` makes them from noise and sine waves.
 - The settings panel is [DialKit](https://github.com/joshpuckett/dialkit) by Josh Puckett, MIT licence. The notice is inside `norton.html`.
 - Claude is a product of Anthropic. Codex, ChatGPT, Antigravity, Gemini, Cursor, Copilot and OpenCode belong to their makers. This project is not affiliated with or endorsed by any of them.

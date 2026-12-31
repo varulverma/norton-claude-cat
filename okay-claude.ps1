@@ -45,7 +45,7 @@ if ($Start) {
     $met = Join-Path $NortonHome 'met.txt'; if (-not (Test-Path $met)) { Set-Content $met "He opened his page for you on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Delete this file and he does it again."; Start-Process (Join-Path $PSScriptRoot 'norton.html') }
     if (Get-Listener) { 'ALREADY RUNNING'; return }
     Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
-    foreach ($i in 1..60) { Start-Sleep -Milliseconds 400; if ((Get-State) -match 'listening for|live|no microphone') { Get-State; return } }
+    foreach ($i in 1..60) { Start-Sleep -Milliseconds 400; if ((Get-State) -match 'listening for|live|no microphone|calls are off') { Get-State; return } }
     "NOT LISTENING YET, see $LogFile"; return
 }
 
@@ -289,17 +289,24 @@ $cat = @{ x = $a.Right - $CatW; y = $a.Bottom; on = [IntPtr]::Zero; from = $f[0]
           dressing = $null; load = $null; watch = $false; farAt = $null; look = @(0, 0); game = $null }      # dressing: the costume he is about to put on. watch: he has seen your cursor. farAt: since when it is too far away. look: where his eyes point. game: play mode, with its slingshot and ball. away: you left, he sleeps. awake: how long the mouse has been moving again. keyAt: your last key press. treat: the fish
 
 # ---- his voice: short WAV files in the folder sounds. A file named meow-3.wav is one more meow, so your own recordings go in the same way.
-$SoundFolder = Join-Path $PSScriptRoot 'sounds'; $VolumeFile = Join-Path $env:LOCALAPPDATA 'NortonCat\volume.txt'; $Player = New-Object System.Media.SoundPlayer; $script:Sounds = @{}; $script:lastSound = @{}; $script:soundAt = [datetime]::MinValue
+$SoundFolder = Join-Path $PSScriptRoot 'sounds'; $VolumeFile = Join-Path $env:LOCALAPPDATA 'NortonCat\volume.txt'; $Player = New-Object System.Media.SoundPlayer; $script:Sounds = @{}; $script:lastSound = @{}; $script:soundAt = $script:soundEnd = [datetime]::MinValue; $script:playing = ''
 $script:Volume = $(if ($null -eq $Does.volume) { 0.0 } else { [double]$Does.volume })
 try { $v = @((Get-Content $VolumeFile -ErrorAction Stop) -split ' '); if ([double]$v[1] -eq $script:Volume) { $script:Volume = [math]::Max(0.0, [math]::Min(100.0, [double]$v[0])) } } catch {}      # what you picked in his menu, until norton.html says something new
+# ---- voice calls, on or off in his menu and remembered. Off: no microphone, no call buttons, and he doesn't look at the app. News from AI apps has its own switch.
+$CallsFile = Join-Path $NortonHome 'calls.txt'; $script:calls = $Demo -or $Snapshot -or "$(Get-Content $CallsFile -TotalCount 1 -ErrorAction SilentlyContinue)".Trim() -ne 'off'
 function Read-Sounds {
     $script:Sounds = @{}; if ($script:Volume -le 0) { return }
     foreach ($f in @(Get-ChildItem -LiteralPath $SoundFolder -Filter *.wav -ErrorAction SilentlyContinue)) { try { $k = $f.BaseName -replace '-\d+$'; $b = [Desk]::Softer([IO.File]::ReadAllBytes($f.FullName), $script:Volume / 100); $script:Sounds[$k] = @($script:Sounds[$k] | Where-Object { $_ }) + @{ data = $b; long = ($b.Length - 44) / [BitConverter]::ToInt32($b, 28) } } catch { Write-Log "sound $($f.Name) left out: $($_.Exception.Message)" } }
 }
-function Play-Sound([string]$kind) {      # gives how long it lasts, 0 when he stays quiet: on a call, while you can't see him, or with the volume off
-    $all = @($script:Sounds[$kind] | Where-Object { $_ }); $now = Get-Now; if (-not $all.Count -or $cat.mood -ne 'idle' -or -not $catWin.IsVisible -or $now -lt $script:soundAt) { return 0 }
+function Play-Sound([string]$kind, [string]$how = '') {      # gives how long it lasts, 0 when he stays quiet: on a call, while you can't see him, or with the volume off. Only one sound plays at a time. 'now': over whatever plays. 'soft': only when nothing does
+    $all = @($script:Sounds[$kind] | Where-Object { $_ }); $now = Get-Now; if (-not $all.Count -or $cat.mood -ne 'idle' -or -not $catWin.IsVisible -or ($how -ne 'now' -and $now -lt $script:soundAt) -or ($how -eq 'soft' -and $now -lt $script:soundEnd)) { return 0 }
     $n = $Dice.Next($all.Count); if ($all.Count -gt 1 -and $n -eq $script:lastSound[$kind]) { $n = ($n + 1) % $all.Count }; $script:lastSound[$kind] = $n; $one = $all[$n]; try { $Player.Stream = New-Object IO.MemoryStream (, $one.data); $Player.Play() } catch { Write-Log "no sound: $($_.Exception.Message)"; return 0 }
-    $script:soundAt = $now.AddSeconds([math]::Min(0.6, $one.long)); if ($kind -eq 'meow') { $script:meowing = (Get-Date).AddSeconds($one.long + 1.2) }; $one.long }
+    $script:playing = $kind; $script:soundEnd = $now.AddSeconds($one.long); $script:soundAt = $now.AddSeconds([math]::Min(0.6, $one.long)); if ($kind -eq 'meow') { $script:meowing = (Get-Date).AddSeconds($one.long + 1.2) }; $one.long }
+function Stop-Sound([string]$like = '*') { if ((Get-Now) -lt $script:soundEnd -and $script:playing -like $like) { $Player.Stop(); $script:soundAt = $script:soundEnd = [datetime]::MinValue } }
+# ---- the sounds of his costumes, made by sounds\make-costumes.py. They go by what he wears and not by its name, so a costume you make yourself has them too.
+function Get-Kit { if ($Wear -eq 'none') { return '' }; $c = $D.costume.$Wear; if ($c.ride -eq 'ship') { 'ship' } elseif ($c.back -eq 'tanks') { 'jet' } elseif ($c.head -eq 'space' -or $c.body -eq 'suit') { 'space' } elseif ($c.body -eq 'plate' -or $c.head -eq 'helm') { 'metal' } elseif ($c.body -eq 'lamellar' -or $c.head -eq 'kabuto') { 'plates' } elseif ($c.back -eq 'cape') { 'cape' } else { '' } }
+function Get-ShowSound { $c = $D.costume.$Wear; if ($c.ride -ne 'ship' -and $c.hand -in 'sword', 'katana') { "$($c.hand)-show" } else { $k = "$(Get-Kit)-show"; if ($script:Sounds[$k]) { $k } else { 'star-show' } } }
+function Get-ComeSound([string]$id) { $c = $(if ($id -ne 'none') { $D.costume.$id }); 'come-' + $(if ($c.ride -eq 'ship') { 'ship' } elseif ($c.enter -eq 'leap' -and $c.hand -ne 'sword') { 'hop' } elseif ($c.enter -in 'loop', 'float', 'leap', 'mist') { $c.enter } else { 'walk' }) }      # the same choice as film() in norton.html
 function Set-Volume([double]$to) { $script:Volume = $to; Read-Sounds; try { $null = New-Item -ItemType Directory -Force (Split-Path $VolumeFile); Set-Content $VolumeFile "$to $(if ($null -eq $Does.volume) { 0 } else { $Does.volume })" } catch { Write-Log "volume not kept: $($_.Exception.Message)" }; if ($to -le 0) { $Player.Stop() } else { Start-Meow } }
 function Start-Meow { if ($cat.mood -ne 'idle') { return }; if ($Calm -or $cat.side -or $cat.drag -or (Test-Busy)) { [void](Play-Sound 'meow') } else { Set-Plan @(@{ do = 'meow' }) } }      # with his mouth open, when he sits or stands somewhere
 function Get-MeowTime { (Get-Now).AddMinutes($(switch ("$($Does.meows)") { 'rarely' { 20 } 'some' { 6 } default { 1.5 } }) * (0.5 + $Dice.NextDouble())) }
@@ -381,7 +388,7 @@ function Get-StateKey {
     switch ($cat.mood) {
         'live' { if (-not $cat.open) { 'folded' } elseif ($cat.talking) { 'talking' } else { 'listening' } }
         'muted' { if (-not $cat.open) { 'foldedMuted' } elseif ($cat.talking) { 'mutedTalking' } else { 'muted' } }
-        'idle' { $n = Get-News; if ($n) { $n.state } elseif ($cat.treat -and $D.state.treat) { 'treat' } elseif ($cat.game -and -not $cat.game.over) { 'playing' } elseif ($cat.follow -and $D.state.following) { 'following' } elseif ($cat.phrase) { 'idle' } else { 'deaf' } }
+        'idle' { $n = Get-News; if ($n) { $n.state } elseif ($cat.treat -and $D.state.treat) { 'treat' } elseif ($cat.game -and -not $cat.game.over) { 'playing' } elseif ($cat.follow -and $D.state.following) { 'following' } elseif ($cat.phrase -or -not $script:calls) { 'idle' } else { 'deaf' } }
         default { $cat.mood }
     }
 }
@@ -389,7 +396,7 @@ function Update-Cloud {
     $s = $D.state.(Get-StateKey); $who = $(if ($cat.mood -eq 'idle') { "$((Get-News).name)" }); $line = (Get-Words $s.line).Replace('{agent}', $who)
     $see = { param($yes) if ($yes) { 'Visible' } else { 'Collapsed' } }
     $ui.Words.Visibility = & $see ($s.live -and $cat.open -and $ui.Words.Text)
-    $show = @($s.buttons | Where-Object { ($_ -ne 'see' -or ($cat.news -and $cat.news.app)) -and ($_ -ne 'follow' -or -not $Calm) -and ($_ -ne 'treat' -or $HasTreat) -and ($_ -ne 'play' -or $HasGame) -and ($_ -notin 'mute', 'unmute' -or $App.mute.Count) }); $ui.Row.Visibility = & $see $show.Count
+    $show = @($s.buttons | Where-Object { ($_ -ne 'see' -or ($cat.news -and $cat.news.app)) -and ($_ -ne 'follow' -or -not $Calm) -and ($_ -ne 'treat' -or $HasTreat) -and ($_ -ne 'play' -or $HasGame) -and ($_ -notin 'mute', 'unmute' -or $App.mute.Count) -and ($_ -notin 'talk', 'retry' -or $script:calls) }); $ui.Row.Visibility = & $see $show.Count
     foreach ($id in $ButtonIds) { $ui[$id].Visibility = & $see ($show -contains $id) }
     if ($script:told -and -not $script:told.IsVisible) { $script:told = $null }; if ($ui.Line.Text -ne $line -and -not $script:told) {
         $ui.Line.Text = $line
@@ -424,7 +431,7 @@ function Set-Mood([string]$mood) {      # idle | starting | live | muted | faile
 }
 function Show-Cat {      # hidden by you, or a full-screen film: he goes away. During a call he always shows.
     $show = $cat.mood -ne 'idle' -or -not ($cat.hidden -or $cat.covered)
-    if ($show -and -not $catWin.IsVisible) { $catWin.Show(); Move-Windows } elseif (-not $show -and $catWin.IsVisible) { Remove-Treat; Stop-Game $true; Set-Cloud $false; $catWin.Hide() }
+    if ($show -and -not $catWin.IsVisible) { $catWin.Show(); Move-Windows } elseif (-not $show -and $catWin.IsVisible) { Stop-Sound; Remove-Treat; Stop-Game $true; Set-Cloud $false; $catWin.Hide() }
 }
 
 # ---- news from other AI apps. Each writes one word, work, ask, done or gone, to a file of its own (see agents.ps1). He looks twice a second.
@@ -575,7 +582,7 @@ function Start-Costume([string]$id) {      # from his menu
     Stop-Game $true; Remove-Treat; Set-Cloud $false; [void](Play-Sound 'chirp'); $cat.wideUntil = (Get-Now).AddSeconds(1.4); $first = $(if ($cat.side) { , @{ do = 'let' } } else { , @{ do = 'pose'; pose = 'sit'; s = 0.45 } }); if (Test-Busy) { [void]$cat.plan.Clear(); [void]$cat.plan.Add(@{ do = 'exit' }) } else { Set-Plan (@($first) + @(@{ do = 'exit' })) }
 }
 function Stop-Costume([bool]$done = $false) {      # the end of the show, or the short way to it. Done: the last picture stays in front of him until he is on the screen himself
-    if (-not $cat.dressing) { return }; $id = $cat.dressing; $cat.dressing = $null; $b = $cat.block; $cat.block = $null; $ui.Picture.Visibility = 'Visible'; if (-not $done) { $Film.Source = $null }; $cat.curtain = 6
+    if (-not $cat.dressing) { return }; $id = $cat.dressing; $cat.dressing = $null; $b = $cat.block; $cat.block = $null; $ui.Picture.Visibility = 'Visible'; if (-not $done) { $Film.Source = $null; Stop-Sound 'come-*' }; $cat.curtain = 6
     if ($cat.act -and $cat.act.do -eq 'dress') { $cat.act = $null; $cat.until = (Get-Now).AddSeconds(5); $cat.playAfter = (Get-Now).AddSeconds(3) }; Set-Through $false
     if ($id -ne $Wear) { if ($b -or -not $cat.load) { try { Set-Wear $id $b } catch { Show-NoCostume $_.Exception.Message } } else { $cat.late = $id; Step-Late } }
     if (-not $cat.side -and -not $cat.win -and -not $cat.drag -and -not (Test-Busy)) { $r = Get-Area; $cat.x = [math]::Max($r.Left + $Rim, [math]::Min($r.Right - $Rim, $cat.x)); $cat.up = $false }; Move-Windows
@@ -591,7 +598,7 @@ function Add-Exit($s) {      # the way there: down to the floor, to a screen tha
 }
 function Start-Film($s) {      # a cloud closes round him. In it he changes, and the film goes on with how he comes back. All of it stays inside the screen.
     $s.opening = $true; $cat.curtain = 0; $cat.block = $b = Get-Load; $s.clip = $b.info.clip; $s.reel = $b.film; $s.shown = -1; $c = $s.clip; $wide = $c.w * $Size; Set-Through $true
-    $Film.Width = $wide; $Film.Height = $c.h * $Size; $FilmWay.ScaleX = $s.w; Show-Film $s 0; $filmWin.Show(); $filmWin.UpdateLayout(); [Desk]::Move($FilmHwnd, [math]::Round($(if ($s.w -gt 0) { $s.x - $wide } else { $s.x }) * $Scale), [math]::Round(($s.room.Bottom - $c.ground * $Size) * $Scale)); $s.at = $cat.last = Get-Now; $s.opening = $false
+    $Film.Width = $wide; $Film.Height = $c.h * $Size; $FilmWay.ScaleX = $s.w; Show-Film $s 0; $filmWin.Show(); $filmWin.UpdateLayout(); [Desk]::Move($FilmHwnd, [math]::Round($(if ($s.w -gt 0) { $s.x - $wide } else { $s.x }) * $Scale), [math]::Round(($s.room.Bottom - $c.ground * $Size) * $Scale)); $s.at = $cat.last = Get-Now; $s.opening = $false; [void](Play-Sound (Get-ComeSound $cat.dressing) 'now')
 }
 function Switch-Wear($s) {      # hidden three pictures ago, so his window is empty by now and can move without a flash
     $s.worn = $true; Set-Wear $cat.dressing $cat.block; $cat.x = $s.x - $s.w * $s.clip.end * $Size; Stand-On $null; $cat.flip = $s.w -gt 0; $cat.up = $false; $cat.turnAt = $cat.riseAt = $null; Set-Picture 'sit' $false $false 0
@@ -678,7 +685,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
                 if ($s.perch) { $e = Get-Ends $s.perch; $s.x1 = [math]::Max($e[0] + $Edge * 0.6, [math]::Min($e[1] - $Edge * 0.6, $s.x1)); $s.y1 = $s.perch.Top / $Scale } else { $s.y1 = $area.Bottom }
             }
             $s.high = $high = [math]::Min($s.y0, $s.y1) - $(if ($s.leap) { [math]::Max(26.0, [math]::Min(150.0, $cat.y - $s.m[1] - $Mid)) } elseif ($s.do -ne 'hop') { if ($s.out) { 14 } else { 0 } } elseif ($s.y1 -ge $s.y0) { 26 } else { 34 }); $s.v0 = -[math]::Sqrt(2 * $Pull * ($s.y0 - $high)); $s.air = [math]::Max(0.05, -$s.v0 / $Pull + [math]::Sqrt(2 * [math]::Max(0.0, $s.y1 - $high) / $Pull))
-            $s.soft = $(if ($s.do -eq 'fall') { Get-Drop }); if ($s.soft) { $s.air = [math]::Max(0.3, [math]::Min($(if ($s.soft -eq 'float') { 2.6 } else { 1.9 }), 0.25 + ($s.y1 - $s.y0) / $(if ($s.soft -eq 'float') { 260 } else { 420 }))) }
+            $s.soft = $(if ($s.do -eq 'fall') { Get-Drop }); if ($s.soft) { $s.air = [math]::Max(0.3, [math]::Min($(if ($s.soft -eq 'float') { 2.6 } else { 1.9 }), 0.25 + ($s.y1 - $s.y0) / $(if ($s.soft -eq 'float') { 260 } else { 420 }))); if ($s.air -gt 0.5) { [void](Play-Sound "$(Get-Kit)-fall" 'now') } }
             $s.pre = $(if ($s.do -eq 'hop') { 0.24 } else { 0 }); $s.land = $(if ($s.grab) { 0.3 } else { 0.28 }); if ($now -lt $cat.zoomUntil) { $s.pre *= 0.55; $s.land *= 0.6 }; if ($Calm) { $s.pre = $s.land = 0; $s.air = 0.001 }
         }
     }
@@ -720,6 +727,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             $a = $since - $s.pre
             if ($a -lt 0) { Set-Picture 'jump' $false $false (0.3 * $since / $s.pre); return $true }
             if ($a -lt $s.air) {
+                if ($s.do -eq 'hop' -and -not $s.off) { $s.off = $true; [void](Play-Sound "$(Get-Kit)-jump" 'soft') }
                 $cat.x = $s.x0 + ($s.x1 - $s.x0) * $a / $s.air; $cat.y = $s.y0 + $s.v0 * $a + $Pull / 2 * $a * $a; $speed = $s.v0 + $Pull * $a; $q = $a * 1000 / $Cycle.drop
                 if ($s.soft) { $p = $a / $s.air; $e = $(if ($s.soft -eq 'float') { 1.35 * $p - 0.35 * $p * $p } else { $p * $p * (3 - 2 * $p) }); $cat.y = $s.y0 + ($s.y1 - $s.y0) * $e; if ($s.soft -eq 'float') { $cat.x += [math]::Sin($a * 3.2) * 5 * $Size * 4 * $p * (1 - $p) } } Set-Lean 0 (-$Mid)
                 if ($s.do -eq 'fall') { Set-Picture 'fall' }
@@ -731,7 +739,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             if (-not $s.down) {      # there. Unless the window has gone from under him.
                 $s.down = $true; $cat.up = $true; $cat.x = $s.x1; $cat.y = $s.y1; $w = $(if ($s.perch) { [Desk]::TopOf($s.perch.Window) })
                 if ($s.perch -and (-not $w -or [math]::Abs($w[1] - $s.perch.Top) -gt 40 * $Scale)) { $cat.on = [IntPtr]::Zero; $cat.win = $null; $cat.act = $null; $cat.plan.Clear(); [void]$cat.plan.Add(@{ do = 'fall' }); return $true }
-                if (-not $s.soft -and $s.y1 - [math]::Min($s.y0, $s.high) -gt 220) { [void](Play-Sound 'thud') }
+                if ($s.soft) { [void](Play-Sound "$(Get-Kit)-land" 'now') } elseif ($s.y1 - [math]::Min($s.y0, $s.high) -gt 220) { if (-not (Play-Sound "$(Get-Kit)-land")) { [void](Play-Sound 'thud') } }
                 if ($s.grab) { $cat.on = $s.perch.Window; $cat.win = $w; $cat.from = $s.perch.Left / $Scale; $cat.to = $s.perch.Right / $Scale; $cat.side = 'wall'; $cat.wall = $s.grab; $cat.x = $s.edge } elseif (-not $s.leap) { Stand-On $s.perch }
             }
             $l = [math]::Min(1.0, ($a - $s.air) / [math]::Max(0.001, $s.land))
@@ -739,7 +747,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             if ($l -ge 1) { $cat.act = $null; if ($s.grab) { $cat.y -= $Reach; Set-Lean (-$s.grab * $Mid) 0; $cat.paces = 0; Set-Picture 'climb' $false $false 0 } }
             Move-Windows
         }
-        'pose' { Set-Beat (Get-Pace $s.pose); if ($s.pose -eq 'lick' -and (-not (Get-Up) -or -not (Set-Facing $false))) { $s.at = $now; return $true }; if ($null -ne $s.left -and -not (Set-Facing $s.left)) { $s.at = $now; return $true }; Set-Picture $s.pose ([bool]$s.shut) $false $(if ($s.once) { $since / $s.s } else { -1 }); if ($s.pose -eq 'lick') { if (Test-Touch) { Stop-Plan 3; Set-Picture 'sit'; return $true } }; if ($since -ge $s.s) { $cat.act = $null; Set-Through $false } }
+        'pose' { Set-Beat (Get-Pace $s.pose); if ($s.show) { $s.show = $false; [void](Play-Sound (Get-ShowSound) 'now') }; if ($s.pose -eq 'lick' -and (-not (Get-Up) -or -not (Set-Facing $false))) { $s.at = $now; return $true }; if ($null -ne $s.left -and -not (Set-Facing $s.left)) { $s.at = $now; return $true }; Set-Picture $s.pose ([bool]$s.shut) $false $(if ($s.once) { $since / $s.s } else { -1 }); if ($s.pose -eq 'lick') { if (Test-Touch) { Stop-Plan 3; Set-Picture 'sit'; return $true } }; if ($since -ge $s.s) { $cat.act = $null; Set-Through $false } }
         'meow' { if (-not $s.on) { if ($cat.up) { Set-Picture 'sit'; $s.at = $now; return $true }; $s.on = $true; $s.at = $now; $since = 0; $s.s = [math]::Max(0.5, (Play-Sound 'meow')) }; Set-Beat 60; Set-Picture 'sit' $false ($since -lt $s.s * 0.85); if ($since -ge $s.s + 0.2) { $cat.act = $null } }
         'stalk' {      # low on his front paws, his back end wiggling. Move the cursor away and he lets it be.
             if (-not (Get-Up) -or -not (Set-Facing $s.left)) { $s.at = $now; return $true }; if (-not $s.on) { $s.on = $true; [void](Play-Sound 'chirp') }
@@ -984,6 +992,7 @@ function Step-Cat {
     if ($cat.drag) {      # you hold him by the scruff: he swings behind your hand like a pendulum
         Set-Beat 16; $cat.up = $true; if ($cat.grip -lt 1) { $cat.grip = [math]::Min(1.0, $cat.grip + $dt / 0.12); Move-Held }
         $pull = ($cat.x - $cat.heldX) / $dt; $cat.heldX = $cat.x; $cat.spin += (-60 * $cat.swing - 5 * $cat.spin - 0.09 * ($pull - $cat.pull)) * $dt; $cat.pull = $pull; $cat.swing = [math]::Max(-1.0, [math]::Min(1.0, $cat.swing + $cat.spin * $dt))
+        if ([math]::Abs($cat.swing) -lt 0.2) { $cat.swung = $false } elseif ([math]::Abs($cat.swing) -gt 0.45 -and -not $cat.swung) { $cat.swung = $true; [void](Play-Sound "$(Get-Kit)-swing" 'soft') }
         if ($HasHeld) { Set-Picture (Get-Seat 'held') $false $false (0.5 + 0.499 * $(if ($cat.flip) { -$cat.swing } else { $cat.swing })) } else { Set-Picture 'fall' }; return
     }
     $m = Get-Mouse; $moved = [math]::Sqrt([math]::Pow($m[0] - $cat.mouse[0], 2) + [math]::Pow($m[1] - $cat.mouse[1], 2)); $cat.mouse = $m; $cat.mouseSpeed = $moved / [math]::Max(0.01, $gap); if ($moved -gt 2) { $cat.mouseAt = $now }
@@ -1064,7 +1073,7 @@ function Move-Held {      # by the scruff of his neck, wherever your hand goes. 
 }
 $letGo = { $cat.press = $null; if ($cat.drag) {      # down he goes. From high up he lands, looks shocked, and washes as if nothing happened.
     $cat.drag = $null; $cat.y += $Neck; Set-Lean 0 (-$Mid); $cat.on = [IntPtr]::Zero; $cat.win = $null; $to = Get-Below; $land = $(if ($to) { $to.Top / $Scale } else { (Get-Area).Bottom }); $cat.y = [math]::Min($cat.y + $Scruff - $Neck, $land); $far = $land - $cat.y
-    $proud = @(if ($Wear -ne 'none' -and $cat.mood -eq 'idle' -and -not $Calm) { if ($null -ne $Built.at.hero) { @{ do = 'pose'; pose = 'hero'; s = 1.5; once = $true } } else { @{ do = 'pose'; pose = 'play'; s = 1.6 } } })      # in a costume he shows it off where you put him
+    $proud = @(if ($Wear -ne 'none' -and $cat.mood -eq 'idle' -and -not $Calm) { if ($null -ne $Built.at.hero) { @{ do = 'pose'; pose = 'hero'; s = 1.5; once = $true; show = $true } } else { @{ do = 'pose'; pose = 'play'; s = 1.6; show = $true } } })      # in a costume he shows it off where you put him
     Set-Plan $(if ((Get-Drop) -or ($proud.Count -and $far -le 420)) { @(@{ do = 'fall' }) + $proud } elseif ($far -gt 420 -and $Does.scare) { @(@{ do = 'fall' }, @{ do = 'pose'; pose = 'scare'; s = 0.7 }) + $(if ($proud.Count) { $proud } else { @{ do = 'pose'; pose = 'wash'; s = 2 * $D.pose.wash.ms / 1000 } }) } else { , @{ do = 'fall' } }); $cat.playAfter = (Get-Now).AddSeconds(5) } }
 $ui.Cat.Add_PreviewMouseLeftButtonUp($letGo); $ui.Cat.Add_LostMouseCapture($letGo)
 $ui.Cat.Add_Click({ if ($cat.dragged) { $cat.dragged = $false; return }
@@ -1267,6 +1276,7 @@ $Link = {
     }
     $script:missed = 0; $script:seen = @(); $script:captions = $null; $script:since = 0
     while (-not $box.quit) {
+        if ($box.off) { $box.live = $box.looked = $false; $box.cmd = $null; Start-Sleep -Milliseconds 200; continue }
         try {
             $cmd = $box.cmd; $box.cmd = $null
             switch ($cmd) {
@@ -1285,7 +1295,7 @@ $Link = {
         }
     }
 }
-$box = [hashtable]::Synchronized(@{ app = $App; cmd = $null; result = $null; why = ''; live = $false; muted = $false; audio = $false; looked = $false; quit = $false; level = 0.0; you = 0.0; words = ''; said = $null; captions = $false; deaf = ''; voices = 0; loudest = 0.0 })
+$box = [hashtable]::Synchronized(@{ app = $App; cmd = $null; result = $null; why = ''; live = $false; muted = $false; audio = $false; looked = $false; off = -not $script:calls; quit = $false; level = 0.0; you = 0.0; words = ''; said = $null; captions = $false; deaf = ''; voices = 0; loudest = 0.0 })
 $linkRunner = [PowerShell]::Create(); [void]$linkRunner.AddScript($Link.ToString()).AddArgument($box)
 
 # ---------------------------------------------------------------- the listener
@@ -1306,7 +1316,7 @@ function Start-Ears {
     }
 }
 function Start-CallNow([string]$how) {
-    if ($script:starting -or $box.live) { return }
+    if (-not $script:calls -or $script:starting -or $box.live) { return }
     Write-Log $how; $script:starting = $true; Stop-Ears
     Set-Mood 'starting'; $box.result = $null; $box.cmd = 'call'
 }
@@ -1331,21 +1341,22 @@ function New-Icon([string]$kind) {      # listening: his head. live: the head wi
 $Icons = @{}; foreach ($k in 'listening', 'live', 'off') { $Icons[$k] = New-Icon $k }
 $tray = New-Object System.Windows.Forms.NotifyIcon
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
-$Say = @{ agents = 'Tell me about other AI apps'; none = 'None found on this PC'; boot = 'Start with Windows'; follow = 'Follow my cursor'; treat = 'Give him a treat'; play = 'Play with him'; volume = 'Volume'; silent = 'Off'; size = 'Size'; costume = 'Costume'; plain = 'None'; more = 'Make a costume...'; noCostume = "That costume can't be put on. Open his page from this menu and press Save to the app." }; foreach ($p in $D.menu.PSObject.Properties) { $Say[$p.Name] = Get-Words $p.Value }
-$miCall = $menu.Items.Add($Say.talk); $miMute = $menu.Items.Add($Say.mute); $miAudio = $menu.Items.Add($Say.audio); [void]$menu.Items.Add('-')
+$Say = @{ calls = "Voice calls with $($App.name)"; agents = 'Tell me about other AI apps'; none = 'None found on this PC'; boot = 'Start with Windows'; follow = 'Follow my cursor'; treat = 'Give him a treat'; play = 'Play with him'; volume = 'Volume'; silent = 'Off'; size = 'Size'; costume = 'Costume'; plain = 'None'; more = 'Make a costume...'; noCostume = "That costume can't be put on. Open his page from this menu and press Save to the app." }; foreach ($p in $D.menu.PSObject.Properties) { $Say[$p.Name] = Get-Words $p.Value }
+$miCall = $menu.Items.Add($Say.talk); $miMute = $menu.Items.Add($Say.mute); $miAudio = $menu.Items.Add($Say.audio); $miLine = $menu.Items.Add('-')
 $miZoom = $menu.Items.Add($Say.zoomies); $miClimb = $menu.Items.Add($Say.climb); $miTreat = $menu.Items.Add($Say.treat); $miPlay = $menu.Items.Add($Say.play); $miWear = $menu.Items.Add($Say.costume); $miFollow = $menu.Items.Add($Say.follow); $miStill = $menu.Items.Add($Say.stay); $miHide = $menu.Items.Add($Say.hide); $miVolume = $menu.Items.Add($Say.volume); $miSize = $menu.Items.Add($Say.size); $miEdit = $menu.Items.Add($Say.edit); [void]$menu.Items.Add('-')
-$miToggle = $menu.Items.Add($Say.deafen); $miWords = $menu.Items.Add($Say.words); $miAgents = $menu.Items.Add($Say.agents); $miBoot = $menu.Items.Add($Say.boot); $miQuit = $menu.Items.Add($Say.quit)
+$miCalls = $menu.Items.Add($Say.calls); $miToggle = $menu.Items.Add($Say.deafen); $miWords = $menu.Items.Add($Say.words); $miAgents = $menu.Items.Add($Say.agents); $miBoot = $menu.Items.Add($Say.boot); $miQuit = $menu.Items.Add($Say.quit)
 $tray.ContextMenuStrip = $menu
 $ShowMenu = [System.Windows.Forms.NotifyIcon].GetMethod('ShowContextMenu', [Reflection.BindingFlags]'Instance, NonPublic')      # the icon's own way to open its menu, so it also closes when you click somewhere else
 $ui.Cat.Add_PreviewMouseRightButtonUp({ param($s, $e) $e.Handled = $true; if ($ShowMenu) { [void]$ShowMenu.Invoke($tray, $null) } })
 $script:trayLook = ''
 function Update-Look {
     $kind = $(if ($box.live) { 'live' } elseif ($script:on -and $script:engine) { 'listening' } else { 'off' })
-    $text = $(if ($box.live) { if ($box.muted) { "$($App.name) call is live, microphone off" } else { "$($App.name) call is live" } } elseif (-not $script:on) { 'Okay Claude: not listening' }
+    $text = $(if ($box.live) { if ($box.muted) { "$($App.name) call is live, microphone off" } else { "$($App.name) call is live" } } elseif (-not $script:calls) { 'Okay Claude: voice calls are off' } elseif (-not $script:on) { 'Okay Claude: not listening' }
         elseif ($script:noMic) { 'Okay Claude: no microphone found' } elseif ($script:engine) { 'Okay Claude: listening for the phrase' } else { 'Okay Claude: starting' })
     $cat.phrase = [bool]$script:engine -or $script:starting -or $box.live
     Set-Mood $(if ($script:starting) { 'starting' } elseif ($box.live) { if ($box.muted) { 'muted' } else { 'live' } } elseif ($cat.mood -eq 'failed') { 'failed' } else { 'idle' })
     $miStill.Text = $(if ($cat.still) { $Say.walk } else { $Say.stay }); $miFollow.Checked = $cat.follow; $miFollow.Visible = -not $Calm; $miTreat.Visible = $HasTreat -and -not $box.live; $miPlay.Visible = $HasGame -and -not $box.live; $miPlay.Checked = $cat.game -and -not $cat.game.over; $miWear.Visible = $Costumes.Count -gt 0; $miWear.Enabled = $cat.mood -eq 'idle' -and $catWin.IsVisible; $miAudio.Visible = $box.live -and $box.audio; $miZoom.Visible = $miClimb.Visible = -not $box.live -and -not $Calm
+    $miCall.Visible = $miLine.Visible = $miToggle.Visible = $miWords.Visible = $script:calls -or $box.live; $miCalls.Checked = $script:calls; $miCalls.Enabled = -not $box.live -and -not $script:starting      # end the call first
     if ("$kind$text$($script:on)" -eq $script:trayLook) { return }
     $script:trayLook = "$kind$text$($script:on)"
     $tray.Icon = $Icons[$kind]; $tray.Text = $text; Set-Content $PidFile $PID, $text
@@ -1354,7 +1365,7 @@ function Update-Look {
     $miToggle.Text = $(if ($script:on) { $Say.deafen } else { $Say.listen })
 }
 $miCall.Add_Click({ if ($box.live) { $box.cmd = 'end' } else { Start-CallNow 'menu used' } })
-$tray.Add_MouseClick({ param($s, $a) if ($a.Button -eq 'Left') { if ($box.live) { $box.cmd = 'show' } else { Start-CallNow 'tray icon pressed' } } })
+$tray.Add_MouseClick({ param($s, $a) if ($a.Button -eq 'Left') { if ($box.live) { $box.cmd = 'show' } elseif ($script:calls) { Start-CallNow 'tray icon pressed' } elseif ($ShowMenu) { [void]$ShowMenu.Invoke($tray, $null) } } })
 $miMute.Add_Click({ $box.cmd = 'mute' })
 $miAudio.Add_Click({ $box.cmd = 'audio' })
 $miZoom.Add_Click({ Start-Zoomies })
@@ -1370,6 +1381,12 @@ $miVolume.Add_DropDownOpening({ foreach ($i in $miVolume.DropDown.Items) { $i.Ch
 $miClimb.Add_Click({ Stop-Game; if ($cat.mood -eq 'idle' -and -not $cat.side -and -not (Test-Busy)) { Set-Cloud $false; if ($cat.win -and -not (Start-Wall)) { Set-Plan @((New-Hop $null), @{ do = 'wall' }) } elseif (-not $cat.win) { [void](Start-Wall $true) } } })
 $miEdit.Add_Click({ Start-Process $DesignFile })
 $miToggle.Add_Click({ $script:on = -not $script:on; if ($script:on) { $script:retryAt = Get-Date } else { Stop-Ears } })
+function Set-Calls([bool]$to) {
+    if ($box.live -or $script:starting) { return }
+    $script:calls = $to; $box.off = -not $to; $script:heard = $null; if ($to) { $script:retryAt = Get-Date } else { Stop-Ears }; Set-Cloud $false; Write-Log "voice calls $(if ($to) { 'on' } else { 'off' })"
+    try { Set-Content $CallsFile $(if ($to) { 'on' } else { 'off' }) -ErrorAction Stop } catch { Write-Log "voice calls choice not kept: $($_.Exception.Message)" }
+}
+$miCalls.Add_Click({ Set-Calls (-not $script:calls) })
 $miFollow.Add_Click({ Set-Follow (-not $cat.follow) })
 $miStill.Add_Click({ Set-Still (-not $cat.still) })
 $miHide.Add_Click({ $cat.hidden = -not $cat.hidden; $miHide.Text = $(if ($cat.hidden) { $Say.show } else { $Say.hide }); Show-Cat })
@@ -1404,7 +1421,7 @@ $tick.Add_Tick({
             Write-Log "call: $r $($box.why)"; if ($r -eq 'failed') { Set-Mood 'failed' }
         }
         # During a call the microphone is let go, so your own "okay Claude" in the conversation does nothing. After it, listen again.
-        $want = $script:on -and $box.looked -and -not $box.live -and -not $script:starting
+        $want = $script:calls -and $script:on -and $box.looked -and -not $box.live -and -not $script:starting
         if ($script:engine -and -not $want) { Stop-Ears; $script:retryAt = $now.AddSeconds(1) }
         elseif ($want -and -not $script:engine -and $now -ge $script:retryAt) { Start-Ears }
         Update-Look

@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#8CCBF0">
 <link rel="icon" href="site/icon.png" type="image/png"><link rel="apple-touch-icon" href="site/icon-180.png">
 <link rel="stylesheet" href="site/site.css">
-<script>try { if (localStorage.norton === 'plain') document.documentElement.dataset.letters = 'plain' } catch {}; if (document.documentElement.dataset.letters) document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=clash-display@1&display=swap">')</script>
+<script>{ let k = 'round'; try { k = localStorage.nortonLetters || k } catch {} const d = document.documentElement.dataset, f = { plain: 'https://api.fontshare.com/v2/css?f[]=clash-display@1&display=swap', round: 'https://fonts.googleapis.com/css2?family=Gluten:wght@100..900&display=swap' }[k]; if (f) { d.letters = 'plain'; document.head.insertAdjacentHTML('beforeend', `<link id="face-${k}" rel="stylesheet" href="${f}">`) } if (k === 'round') d.face = k }</script>
 </head>
 <body>
 <a class="skip" href="#story">Skip to the story</a>
