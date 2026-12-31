@@ -574,12 +574,13 @@ function Start-Costume([string]$id) {      # from his menu
     $ps = [PowerShell]::Create(); [void]$ps.AddScript($ReadWear.ToString()).AddArgument($DesignFile).AddArgument($id); $cat.load = @{ ps = $ps; wait = $ps.BeginInvoke(); id = $id }; if ($Calm -or -not $catWin.IsVisible) { Stop-Costume; return }      # it is read while he runs
     Stop-Game $true; Remove-Treat; Set-Cloud $false; [void](Play-Sound 'chirp'); $cat.wideUntil = (Get-Now).AddSeconds(1.4); $first = $(if ($cat.side) { , @{ do = 'let' } } else { , @{ do = 'pose'; pose = 'sit'; s = 0.45 } }); if (Test-Busy) { [void]$cat.plan.Clear(); [void]$cat.plan.Add(@{ do = 'exit' }) } else { Set-Plan (@($first) + @(@{ do = 'exit' })) }
 }
-function Stop-Costume {      # the end of the show, or the short way to it
-    if (-not $cat.dressing) { return }; $id = $cat.dressing; $cat.dressing = $null; $b = $cat.block; $cat.block = $null; $filmWin.Hide(); $Film.Source = $null; $ui.Picture.Visibility = 'Visible'
+function Stop-Costume([bool]$done = $false) {      # the end of the show, or the short way to it. Done: the last picture stays in front of him until he is on the screen himself
+    if (-not $cat.dressing) { return }; $id = $cat.dressing; $cat.dressing = $null; $b = $cat.block; $cat.block = $null; $ui.Picture.Visibility = 'Visible'; if (-not $done) { $Film.Source = $null }; $cat.curtain = 6
     if ($cat.act -and $cat.act.do -eq 'dress') { $cat.act = $null; $cat.until = (Get-Now).AddSeconds(5); $cat.playAfter = (Get-Now).AddSeconds(3) }; Set-Through $false
     if ($id -ne $Wear) { if ($b -or -not $cat.load) { try { Set-Wear $id $b } catch { Show-NoCostume $_.Exception.Message } } else { $cat.late = $id; Step-Late } }
     if (-not $cat.side -and -not $cat.win -and -not $cat.drag -and -not (Test-Busy)) { $r = Get-Area; $cat.x = [math]::Max($r.Left + $Rim, [math]::Min($r.Right - $Rim, $cat.x)); $cat.up = $false }; Move-Windows
 }
+function Step-Curtain { $cat.curtain--; if ($cat.curtain -eq 3) { $Film.Source = $null } elseif ($cat.curtain -le 0) { $filmWin.Hide() } }      # emptied first and hidden a moment later: a window comes back with whatever it showed last
 function Step-Late { if ($cat.late -and $cat.load.wait.IsCompleted) { $id = $cat.late; $cat.late = $null; try { Set-Wear $id (Get-Load) } catch { Show-NoCostume $_.Exception.Message }; Move-Windows } }      # you stopped the show before the costume was read: he goes on, and wears it a moment later
 function Add-Exit($s) {      # the way there: down to the floor, to a screen that has an outer wall, and into its nearest corner
     $r = Get-Area; $walls = @(Get-Walls $r); if (++$s.tries -gt 6) { return @() }
@@ -589,11 +590,11 @@ function Add-Exit($s) {      # the way there: down to the floor, to a screen tha
     @{ do = 'go'; x = $x - $w * 44 * $Size; free = $true; run = $true }, @{ do = 'dress'; w = $w; x = $x; room = $r }
 }
 function Start-Film($s) {      # a cloud closes round him. In it he changes, and the film goes on with how he comes back. All of it stays inside the screen.
-    $s.opening = $true; $cat.block = $b = Get-Load; $s.clip = $b.info.clip; $s.reel = $b.film; $s.shown = -1; $c = $s.clip; $wide = $c.w * $Size; Set-Through $true
+    $s.opening = $true; $cat.curtain = 0; $cat.block = $b = Get-Load; $s.clip = $b.info.clip; $s.reel = $b.film; $s.shown = -1; $c = $s.clip; $wide = $c.w * $Size; Set-Through $true
     $Film.Width = $wide; $Film.Height = $c.h * $Size; $FilmWay.ScaleX = $s.w; Show-Film $s 0; $filmWin.Show(); $filmWin.UpdateLayout(); [Desk]::Move($FilmHwnd, [math]::Round($(if ($s.w -gt 0) { $s.x - $wide } else { $s.x }) * $Scale), [math]::Round(($s.room.Bottom - $c.ground * $Size) * $Scale)); $s.at = $cat.last = Get-Now; $s.opening = $false
 }
-function Switch-Wear($s) {      # nobody sees him now
-    $s.worn = $true; $ui.Picture.Visibility = 'Hidden'; Set-Wear $cat.dressing $cat.block; $cat.x = $s.x - $s.w * $s.clip.end * $Size; Stand-On $null; $cat.flip = $s.w -gt 0; $cat.up = $false; $cat.turnAt = $cat.riseAt = $null; Set-Picture 'sit' $false $false 0
+function Switch-Wear($s) {      # hidden three pictures ago, so his window is empty by now and can move without a flash
+    $s.worn = $true; Set-Wear $cat.dressing $cat.block; $cat.x = $s.x - $s.w * $s.clip.end * $Size; Stand-On $null; $cat.flip = $s.w -gt 0; $cat.up = $false; $cat.turnAt = $cat.riseAt = $null; Set-Picture 'sit' $false $false 0
 }
 function Show-Film($s, [int]$f) { if ($f -ne $s.shown) { $s.shown = $f; $c = $s.clip; $p = New-Object System.Windows.Media.Imaging.CroppedBitmap $s.reel, (New-Object System.Windows.Int32Rect (($f % $c.across) * $c.w), ([math]::Floor($f / $c.across) * $c.h), $c.w, $c.h); $p.Freeze(); $Film.Source = $p } }
 function Move-To($r) {      # straight onto another screen, just inside its edge: his own is gone, or a film started there
@@ -753,7 +754,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
         'sound' { [void](Play-Sound $s.sound); $cat.act = $null }
         'dress' { Set-Beat 16; if ($s.opening) { return $true }      # a window that opens lets the clock tick in between
             if (-not $s.clip) { Set-Picture 'sit'; if (-not $cat.up -and $cat.load.wait.IsCompleted) { try { Start-Film $s } catch { $cat.dressing = $null; $cat.act = $null; Show-NoCostume $_.Exception.Message; $filmWin.Hide(); Set-Through $false } }; return $true }
-            $f = [int][math]::Floor($since * $s.clip.fps); if (-not $s.worn -and $f -ge $s.clip.cover) { Switch-Wear $s }; if ($f -lt $s.clip.frames) { Show-Film $s $f } else { Stop-Costume; [void](Play-Sound 'meow') } }
+            $f = [int][math]::Floor($since * $s.clip.fps); if ($f -ge $s.clip.cover -and -not $s.gone) { $s.gone = $f; $ui.Picture.Visibility = 'Hidden' } elseif ($s.gone -and -not $s.worn -and $f -ge $s.gone + 3) { Switch-Wear $s }; if ($f -lt $s.clip.frames) { Show-Film $s $f } else { Stop-Costume $true; [void](Play-Sound 'meow') } }
         'stay' {      # beside your cursor. He looks at it, bats when it moves close by, and curls up when it rests for long.
             $quiet = ($now - $cat.mouseAt).TotalSeconds; $off = $cat.mouse[0] - $cat.x
             if ($cat.side -eq 'wall') { Set-Beat (Get-Pace 'cling'); Set-Picture 'cling' } elseif ($cat.side) { Set-Beat (Get-Pace 'hang'); Set-Picture 'hang' }
@@ -978,7 +979,7 @@ function Step-Cat {
     if ($cat.closeAt -and $now -ge $cat.closeAt) { if ($cloud.IsMouseOver) { $cat.closeAt = $now.AddSeconds(3) } else { Set-Cloud $false } }
     $slow = $now -ge $cat.lookAt; if ($slow) { $cat.lookAt = $now.AddMilliseconds(600); Update-Rooms; $full = (Get-Area).Full; if ($full -and -not $cat.drag) { $to = Get-Others | Select-Object -First 1; if ($to) { Move-To $to; if ($cat.mood -eq 'idle') { Set-Plan @(@{ do = 'go'; by = 160 }) }; $full = $false } }; if ($full -ne $cat.covered) { $cat.covered = $full; Show-Cat } }      # a film on his screen: over to another one, or away
     if ($cat.dressing -and ($cat.drag -or -not $catWin.IsVisible -or -not @(@($cat.act) + @($cat.plan) | Where-Object { $_ -and $_.do -in 'exit', 'dress' }).Count)) { Stop-Costume }      # something else came first: a call, a tap, your hand
-    if ($cat.late) { Step-Late }; if (-not $catWin.IsVisible) { Set-Beat 250; return }
+    if ($cat.late) { Step-Late }; if ($cat.curtain) { Step-Curtain }; if (-not $catWin.IsVisible) { Set-Beat 250; return }
     if ($cat.game) { Step-Toys $now $dt $slow }
     if ($cat.drag) {      # you hold him by the scruff: he swings behind your hand like a pendulum
         Set-Beat 16; $cat.up = $true; if ($cat.grip -lt 1) { $cat.grip = [math]::Min(1.0, $cat.grip + $dt / 0.12); Move-Held }
