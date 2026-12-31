@@ -24,6 +24,8 @@ He is free and nothing gets installed. Every part of him can be changed: his coa
 
 > This is an unofficial personal project. It is not made by, or connected to, Anthropic, OpenAI, Google or any other company named here.
 
+> **On Linux?** There is a [Linux version](linux/README.md) you can help test. I don't have a Linux system at the moment, so **I have not tested it**. If you try him, please [tell me how it went](https://github.com/varulverma/norton-claude-cat/issues).
+
 **The guide**
 
 1. [Why Norton exists](#why-norton-exists)
