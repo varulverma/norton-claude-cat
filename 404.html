@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>He knocked this page off the table</title><meta name="description" content="This page doesn't exist. Norton says it wasn't him.">
+<base href="/"><script>if (location.hostname.endsWith('github.io')) document.querySelector('base').href = '/norton-claude-cat/'</script>
+<link rel="icon" href="site/icon.png" type="image/png"><link rel="stylesheet" href="site/site.css">
+<style>body { min-height:100svh; display:grid; align-content:start; justify-items:center; padding-top:9svh; padding:30px; background:linear-gradient(#8ccbf0,#c4e6f7 46%,#fbf1da 84%); gap:21px } body>canvas { margin-left:-54px } p { max-width:30em }</style>
+</head>
+<body>
+<canvas class="px" id="land" aria-hidden="true" style="position:fixed;left:0;bottom:0;margin:0"></canvas>
+<main style="position:relative"><canvas class="px" id="him" width="72" height="72" style="width:288px;height:288px;margin-left:-60px" role="img" aria-label="Norton, falling with wide eyes"></canvas>
+<h1 style="position:static;height:auto;font-size:60px;line-height:66px;text-align:left;pointer-events:auto">He knocked this page off the table</h1>
+<p style="margin:18px 0 24px">There is nothing at this address. Norton says it wasn't him.</p>
+<a class="b main" href="./">Back to Norton</a></main>
+<script src="site/norton.js"></script>
+<script>{ garden(document.getElementById('land'), innerWidth / PX + 1, 90, { mood: 'day', ground: 22, seed: 4 }); const c = document.getElementById('him').getContext('2d'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches; const go = t => { c.clearRect(0, 0, 72, 72); c.drawImage(frame('fall', Math.floor(t / 520 % 1 * D.pose.fall.frames)), 0, 0); if (!calm) requestAnimationFrame(go) }; go(0) }</script>
+</body>
+</html>

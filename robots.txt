@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://varulverma.github.io/norton-claude-cat/sitemap.xml
