@@ -7,7 +7,7 @@
 param([string]$Connect, [string]$Remove)
 
 $NortonHome = Join-Path $env:LOCALAPPDATA 'NortonCat'; $Ours = 'NortonCat\\+agent\.cmd'; $NewsFolder = Join-Path $NortonHome 'news'; $Teller = Join-Path $NortonHome 'agent.cmd'
-$UserHome = $env:USERPROFILE
+$UserHome = $env:USERPROFILE; $Cmd = "$env:SystemRoot\System32\cmd.exe"      # by its full name, or a folder you work in could bring a cmd.exe of its own
 # found: a folder or command that says it is here. file: where its hooks live. app: its window, if it has one. note: what you still have to do.
 $Agents = [ordered]@{
     claude      = @{ name = 'Claude'; found = "$UserHome\.claude"; file = "$UserHome\.claude\settings.json"; app = 'claude'; note = 'New sessions tell him. Open ones after a restart.' }
@@ -37,12 +37,12 @@ function Format-Json([string]$s) {      # Windows' own layout of JSON is hard to
     }
     [regex]::Replace($o.ToString(), '(?<!\\)((?:\\\\)*)\\u00(26|27|3c|3e)', { param($m) $m.Groups[1].Value + [char][Convert]::ToInt32($m.Groups[2].Value, 16) }) + "`n"
 }
-function Get-Line([string]$id, [string]$what) { "cmd /c `"$Teller`" $id $what" }      # the same line works in cmd and in PowerShell, whichever the agent uses
+function Get-Line([string]$id, [string]$what) { "$Cmd /c call `"$Teller`" $id $what" }      # call: so a user folder with & or brackets in its name works too. The same line works in cmd and in PowerShell, whichever the agent uses
 function Get-Hooks([string]$id) {      # event -> what goes in its list
     $one = { param($what) @{ type = 'command'; command = (Get-Line $id $what) } }
     $in = { param($h, $match) $g = [ordered]@{}; if ($match) { $g.matcher = $match }; $g.hooks = @($h); $g }
     switch ($id) {
-        'claude' { $x = { param($what) [ordered]@{ type = 'command'; command = 'cmd.exe'; args = @('/d', '/c', $Teller, 'claude', $what); async = $true } }
+        'claude' { $x = { param($what) [ordered]@{ type = 'command'; command = $Cmd; args = @('/d', '/c', 'call', $Teller, 'claude', $what); async = $true } }
             [ordered]@{ UserPromptSubmit = (& $in (& $x 'work')); Notification = (& $in (& $x 'ask') 'permission_prompt|elicitation_dialog'); Stop = (& $in (& $x 'done')); StopFailure = (& $in (& $x 'done')) } }
         'codex' { [ordered]@{ UserPromptSubmit = (& $in (& $one 'work')); PermissionRequest = (& $in (& $one 'ask')); Stop = (& $in (& $one 'done')); Interrupt = (& $in (& $one 'gone')) } }
         'antigravity' { [ordered]@{ PreInvocation = (& $one 'work'); PreToolUse = (& $in (& $one 'ask') 'ask_question'); Stop = (& $one 'done') } }
@@ -52,7 +52,7 @@ function Get-Hooks([string]$id) {      # event -> what goes in its list
 }
 $OwnFiles = @{
     copilot  = { Format-Json (ConvertTo-Json -Compress -Depth 9 ([ordered]@{ version = 1; hooks = [ordered]@{
-        userPromptSubmitted = @(@{ type = 'command'; exec = 'cmd.exe'; args = @('/d', '/c', $Teller, 'copilot', 'work') }); notification = @([ordered]@{ type = 'command'; matcher = 'permission_prompt|elicitation_dialog'; exec = 'cmd.exe'; args = @('/d', '/c', $Teller, 'copilot', 'ask') }); agentStop = @(@{ type = 'command'; exec = 'cmd.exe'; args = @('/d', '/c', $Teller, 'copilot', 'done') }) } })) }
+        userPromptSubmitted = @(@{ type = 'command'; exec = $Cmd; args = @('/d', '/c', 'call', $Teller, 'copilot', 'work') }); notification = @([ordered]@{ type = 'command'; matcher = 'permission_prompt|elicitation_dialog'; exec = $Cmd; args = @('/d', '/c', 'call', $Teller, 'copilot', 'ask') }); agentStop = @(@{ type = 'command'; exec = $Cmd; args = @('/d', '/c', 'call', $Teller, 'copilot', 'done') }) } })) }
     opencode = { @'
 // Tells Norton, the cat on your screen, when OpenCode works, waits or is done. Made by agents.ps1; delete this file to disconnect.
 import { mkdirSync, writeFileSync } from "node:fs"
@@ -67,7 +67,11 @@ export const Norton = async () => ({
 })
 '@.Replace('FOLDER', (ConvertTo-Json $NewsFolder)) }
 }
-function Save-Text([string]$file, [string]$text) { [void](New-Item -ItemType Directory -Force (Split-Path $file)); [IO.File]::WriteAllText($file, $text.Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false)) }
+function Save-Text([string]$file, [string]$text) {      # written beside it and swapped in, so an app that reads its settings at this moment never sees half a file
+    [void](New-Item -ItemType Directory -Force (Split-Path $file)); $link = (Test-Path -LiteralPath $file) -and ((Get-Item -LiteralPath $file -Force).Attributes -band 'ReparsePoint'); $new = $(if ($link) { $file } else { "$file.norton-new" })
+    [IO.File]::WriteAllText($new, $text.Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false)); if ($link) { return }
+    if (Test-Path -LiteralPath $file) { [IO.File]::Replace($new, $file, [NullString]::Value) } else { [IO.File]::Move($new, $file) }
+}
 function Set-Agent([string]$id, [bool]$on) {      # throws, and changes nothing, when it can't read the settings that are there
     $a = $Agents[$id]
     if ($on) {      # the command itself. In a folder of its own, so moving Norton's folder breaks nothing.
@@ -75,7 +79,8 @@ function Set-Agent([string]$id, [bool]$on) {      # throws, and changes nothing,
         [IO.File]::WriteAllText($Teller, [IO.File]::ReadAllText($Teller).Replace("`n", "`r`n"), [Text.Encoding]::ASCII)
     }
     if ($a.own) { if ($on) { Save-Text $a.file (& $OwnFiles[$id]) } elseif (Test-Path $a.file) { Remove-Item $a.file }; return }
-    $was = $(if (Test-Path $a.file) { [IO.File]::ReadAllText($a.file) } else { '' }); if (-not $on -and -not $was) { return }
+    $bak = "$($a.file).before-norton"; try { $was = $(if (Test-Path $a.file) { [IO.File]::ReadAllText($a.file, (New-Object Text.UTF8Encoding $false, $true)) } else { '' }) } catch { throw "$($a.name)'s settings are not saved as UTF-8, so nothing was changed: $($a.file)" }
+    if (-not $on -and $was -notmatch $Ours) { return }      # he isn't in it
     try { $all = $(if ($was.Trim()) { ConvertFrom-Json $was } else { New-Object psobject }) } catch { throw "$($a.name)'s settings can't be read, so nothing was changed: $($a.file)" }
     if ($all -isnot [Management.Automation.PSCustomObject]) { throw "$($a.name)'s settings look different than expected, so nothing was changed: $($a.file)" }
     $set = { param($o, $k, $v) if ($o.PSObject.Properties[$k]) { $o.$k = $v } else { $o | Add-Member NoteProperty $k $v } }
@@ -85,15 +90,16 @@ function Set-Agent([string]$id, [bool]$on) {      # throws, and changes nothing,
     } else {
         if (-not $all.PSObject.Properties['hooks']) { & $set $all 'hooks' (New-Object psobject) }; $hooks = $all.hooks
         foreach ($e in @($hooks.PSObject.Properties.Name)) {      # ours out first, so connecting twice never adds it twice
-            if ($hooks.$e -isnot [array]) { continue }; $keep = @($hooks.$e | Where-Object { (ConvertTo-Json -Compress -Depth 20 $_) -notmatch $Ours }); if ($keep.Count) { $hooks.$e = $keep } elseif ($hooks.$e.Count) { $hooks.PSObject.Properties.Remove($e) }
+            if ($hooks.$e -isnot [array]) { continue }; $keep = @(foreach ($g in $hooks.$e) { if ((ConvertTo-Json -Compress -Depth 20 $g) -notmatch $Ours) { $g } elseif ($g.hooks) { $yours = @($g.hooks | Where-Object { (ConvertTo-Json -Compress -Depth 20 $_) -notmatch $Ours }); if ($yours.Count) { $g.hooks = $yours; $g } } }); if ($keep.Count) { $hooks.$e = $keep } elseif ($hooks.$e.Count) { $hooks.PSObject.Properties.Remove($e) }
         }
         if ($on) { $h = Get-Hooks $id; foreach ($e in $h.Keys) { & $set $hooks $e @(@($hooks.$e | Where-Object { $_ }) + $h[$e]) }; if ($id -eq 'cursor' -and -not $all.PSObject.Properties['version']) { & $set $all 'version' 1 } }
         elseif (-not @($hooks.PSObject.Properties).Count) { $all.PSObject.Properties.Remove('hooks') }
     }
     $left = @($all.PSObject.Properties | Where-Object { $_.Name -ne 'version' }).Count
-    if (-not $left -and -not (Test-Path "$($a.file).before-norton")) { Remove-Item $a.file; return }      # we made this file, and nothing else is in it
-    if ($was -and $was -notmatch $Ours -and -not (Test-Path "$($a.file).before-norton")) { Copy-Item $a.file "$($a.file).before-norton" }
+    if (-not $left -and -not (Test-Path $bak)) { Remove-Item $a.file; return }      # we made this file, and nothing else is in it
+    if ($on -and $was -and $was -notmatch $Ours) { Copy-Item $a.file $bak -Force }
     $text = Format-Json (ConvertTo-Json -Compress -Depth 100 $all); [void](ConvertFrom-Json $text); Save-Text $a.file $text
+    if (-not $on -and (Test-Path $bak)) { try { if ((ConvertTo-Json -Compress -Depth 100 (ConvertFrom-Json ([IO.File]::ReadAllText($bak)))) -ceq (ConvertTo-Json -Compress -Depth 100 (ConvertFrom-Json $text))) { Remove-Item $bak } } catch {} }      # it is as it was, so the copy can go
 }
 
 if ($MyInvocation.InvocationName -ne '.') {

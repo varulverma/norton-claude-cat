@@ -8,13 +8,13 @@
 param([switch]$Start, [switch]$Stop, [switch]$Status, [switch]$Demo, [switch]$Test, [string]$Snapshot,
       [string]$Voice = "*", [double]$MinConfidence = 0)   # 0 = the one in norton.html ("How sure he must be")
 
-$PidFile = Join-Path $env:TEMP 'okay-claude.pid'
 $LogFile = Join-Path $env:TEMP 'okay-claude.log'
 # Near misses the recogniser may choose instead, so they don't get squeezed into a wake phrase.
 $Decoys = 'okay google', 'hey google', 'okay cloud', 'the cloud', 'okay', 'hey', 'claude', 'asked claude', 'okay so', 'okay let us', 'clawed', 'okay close',
           'okay call', 'okay call me', 'hey call', 'hey claudia', 'okay claudia', 'okay clear', 'okay clearly', 'okay clean', 'hey clouds', 'okay clouds'
 
 . (Join-Path $PSScriptRoot 'agents.ps1')      # other AI apps: how they tell him what they are doing
+$PidFile = Join-Path $NortonHome 'okay-claude.pid'; [void](New-Item -ItemType Directory -Force $NortonHome)      # not in %TEMP%: when this file goes, he goes, and cleaners empty that folder
 
 function Get-Listener {
     if (-not (Test-Path $PidFile)) { return }
@@ -23,6 +23,7 @@ function Get-Listener {
     Get-CimInstance Win32_Process -Filter "ProcessId=$id" | Where-Object { $_.CommandLine -match 'okay-claude\.ps1' }
 }
 function Write-Log([string]$text) {
+    if ($text.Length -gt 400) { $text = $text.Substring(0, 400) + '...' }      # a mistake in norton.html comes with the whole file in its message
     if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 256KB) { Clear-Content $LogFile }
     Add-Content $LogFile ("{0:yyyy-MM-dd HH:mm:ss}  {1}" -f (Get-Date), $text)
 }
@@ -31,6 +32,7 @@ function Write-Log([string]$text) {
 function Get-State { if (Get-Listener) { "$(Get-Content $PidFile | Select-Object -Skip 1 -First 1)" } else { 'Okay Claude: off' } }
 if ($Status) { Get-State; return }
 if ($Stop) {
+    Remove-Item (Join-Path $env:TEMP 'okay-claude.pid') -ErrorAction SilentlyContinue      # where he kept it before 2027: this also stops an older Norton
     $l = Get-Listener
     if (-not $l) { 'NOT RUNNING'; return }
     Remove-Item $PidFile -ErrorAction SilentlyContinue      # it sees this and closes itself, taking its icon with it
@@ -40,7 +42,7 @@ if ($Stop) {
 }
 if ($Start) {
     # The very first start opens his page, which begins with a walkthrough. After that it's in his menu.
-    $met = Join-Path $NortonHome 'met.txt'; if (-not (Test-Path $met)) { [void](New-Item -ItemType Directory -Force $NortonHome); Set-Content $met "He opened his page for you on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Delete this file and he does it again."; Start-Process (Join-Path $PSScriptRoot 'norton.html') }
+    $met = Join-Path $NortonHome 'met.txt'; if (-not (Test-Path $met)) { Set-Content $met "He opened his page for you on $(Get-Date -Format 'yyyy-MM-dd HH:mm'). Delete this file and he does it again."; Start-Process (Join-Path $PSScriptRoot 'norton.html') }
     if (Get-Listener) { 'ALREADY RUNNING'; return }
     Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`""
     foreach ($i in 1..60) { Start-Sleep -Milliseconds 400; if ((Get-State) -match 'listening for|live|no microphone') { Get-State; return } }
@@ -48,12 +50,14 @@ if ($Start) {
 }
 
 # ---------------------------------------------------------------- the design system: how he looks, what he does and every word he says live in norton.html
-$DesignFile = Join-Path $PSScriptRoot 'norton.html'; $LastGood = Join-Path $env:TEMP 'okay-claude-last-good.json'
+$DesignFile = Join-Path $PSScriptRoot 'norton.html'; $LastGood = Join-Path $NortonHome 'okay-claude-last-good.json'
 function Read-Design([string]$json) {      # throws when something the app needs is missing or wrong
     $d = ConvertFrom-Json $json
     if (-not $d.built.sheet) { throw 'open norton.html and press Save to the app once' }
     foreach ($c in @($d.color.PSObject.Properties.Value)) { if ($c -notmatch '^#[0-9a-fA-F]{6}$') { throw "not a colour: $c" } }
     foreach ($g in 'motion', 'size') { foreach ($p in $d.$g.PSObject.Properties) { if ($p.Value -isnot [ValueType] -or $p.Value -lt 0) { throw "$($p.Name) needs a number" } } }
+    foreach ($n in @($d.button.PSObject.Properties.Name)) { if ($n -notmatch '^[a-zA-Z]+\z') { throw "a button can only have letters in its id: $n" } }      # someone else's norton.html may only ever be data, so what goes into the window's code is checked here
+    foreach ($t in $d.type.PSObject.Properties) { if ($t.Name -eq 'family') { if ($t.Value -notmatch '^[a-zA-Z0-9 ,-]+\z') { throw 'a font can only have letters, numbers, spaces and commas in its name' } } elseif ($t.Value -isnot [ValueType] -or $t.Value -lt 1) { throw "$($t.Name) needs a number" } }
     if ($d.look.size -lt 1 -or $d.look.size -gt 8) { throw 'his size has to be 1 to 8' }
     foreach ($p in 'sit', 'walk', 'run', 'jump', 'play', 'lick', 'wash', 'nap', 'stretch', 'scare', 'fall', 'rise', 'turn', 'swivel', 'mount', 'climb', 'cling', 'pull', 'over', 'ceil', 'hang', 'drop') { if ($null -eq $d.built.at.$p -or -not $d.built.pin.$p -or -not ($d.pose.$p.frames -ge 1)) { throw "the pose $p is missing" } }
     foreach ($s in 'idle', 'deaf', 'starting', 'listening', 'talking', 'muted', 'mutedTalking', 'folded', 'foldedMuted', 'failed') { if (-not $d.state.$s.line) { throw "the words for $s are missing" } }
@@ -61,17 +65,17 @@ function Read-Design([string]$json) {      # throws when something the app needs
     $d
 }
 function Get-DesignText { $m = [regex]::Match([IO.File]::ReadAllText($DesignFile), '(?s)<script type="application/json" id="norton-data">\s*(.*?)\s*</script>'); if (-not $m.Success) { throw 'norton.html has no norton-data block' }; $m.Groups[1].Value }
-try { $text = Get-DesignText; $D = Read-Design $text; [IO.File]::WriteAllText($LastGood, $text) }
+try { $text = Get-DesignText; $D = Read-Design $text; $good = $text }
 catch { Write-Log "norton.html can't be used: $($_.Exception.Message)"; if (-not (Test-Path $LastGood)) { throw }; $D = Read-Design ([IO.File]::ReadAllText($LastGood)) }
-$DesignTime = (Get-Item $DesignFile).LastWriteTimeUtc
+$DesignTime = (Get-Item -LiteralPath $DesignFile).LastWriteTimeUtc
 $Phrases = @($D.does.phrases.ToLower() -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if (-not $MinConfidence) { $MinConfidence = $D.does.sensitivity }
 # The app he starts calls in. He finds its buttons by the names a screen reader would say, so an update that renames them means a change here.
 # Claude's are read from the app itself. The other two come from their makers' help pages and have not been tried on a real call yet.
-$VoiceApps = @{
-    claude      = @{ name = 'Claude'; process = , 'claude'; start = 'Talk to Claude', 'Use voice mode'; end = 'End call', 'End voice mode'; live = 'End call', 'End voice mode'; mute = 'Turn off microphone', 'Turn on microphone'; audio = , 'Audio settings'; url = 'claude://code/continue?session=last' }
-    codex       = @{ name = 'Codex'; process = 'ChatGPT', 'Codex'; start = 'Start voice chat', 'Start new voice chat'; end = , 'Stop voice chat'; live = , 'Stop voice chat'; mute = @(); audio = @(); url = 'codex://threads/new' }
-    antigravity = @{ name = 'Antigravity'; process = , 'Antigravity'; start = 'Start Voice mode', 'Start voice'; end = 'End voice mode', 'End'; live = 'End voice mode', 'Mute mic', 'Unmute mic'; mute = 'Mute mic', 'Unmute mic'; audio = @(); url = 'antigravity://' }
+$VoiceApps = @{      # spoken: the app writes what it says aloud in its chat, and he reads it there. icon and color: its logo on the button that opens it. An app without a drawing gets the plain one.
+    claude      = @{ name = 'Claude'; icon = 'claude'; color = '#D97757'; process = , 'claude'; start = 'Talk to Claude', 'Use voice mode'; end = 'End call', 'End voice mode'; live = 'End call', 'End voice mode'; mute = 'Turn off microphone', 'Turn on microphone'; audio = , 'Audio settings'; url = 'claude://code/continue?session=last'; spoken = 'Claude responded' }
+    codex       = @{ name = 'Codex'; icon = 'open'; color = '#1C0B1B'; process = 'ChatGPT', 'Codex'; start = 'Start voice chat', 'Start new voice chat'; end = , 'Stop voice chat'; live = , 'Stop voice chat'; mute = @(); audio = @(); url = 'codex://threads/new' }
+    antigravity = @{ name = 'Antigravity'; icon = 'open'; color = '#1C0B1B'; process = , 'Antigravity'; start = 'Start Voice mode', 'Start voice'; end = 'End voice mode', 'End'; live = 'End voice mode', 'Mute mic', 'Unmute mic'; mute = 'Mute mic', 'Unmute mic'; audio = @(); url = 'antigravity://' }
 }
 $App = $VoiceApps["$($D.does.voice)"]; if (-not $App) { $App = $VoiceApps.claude }
 function Get-Words([string]$s) { $s.Replace('{name}', $D.look.name).Replace('{app}', $App.name).Replace('{phrase}', (Get-Culture).TextInfo.ToTitleCase($Phrases[0])) }
@@ -88,7 +92,7 @@ function New-WakeEngine {
     }
     $e
 }
-function Test-Wake($result) { $result -and $result.Grammar.Name -eq 'wake' -and $result.Confidence -ge $MinConfidence }
+function Test-Wake($result) { $result -and $result.Grammar.Name -eq 'wake' -and $result.Confidence -ge [math]::Max([double]$MinConfidence, $(if ((Get-Date) -lt $script:meowing) { 0.8 } else { 0.0 })) }      # while he meows it has to be surer: one of his meows sounds a bit like "asked claude"
 
 if ($Test) {
     $yes = @($Phrases); if ($Phrases -contains 'okay claude') { $yes += 'Okay, Claude, are you there' }
@@ -126,7 +130,11 @@ $Calm = -not [System.Windows.SystemParameters]::ClientAreaAnimation   # Windows'
 $catWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
 
 $g = [System.Drawing.Graphics]::FromHwnd([IntPtr]::Zero); $Scale = $g.DpiX / 96; $g.Dispose()
-$Size = [math]::Max(1.0, [math]::Round($D.look.size * $Scale)) / $Scale      # one of his pixels is a whole number of screen pixels, so he and his cloud stay crisp
+# How big everything is, from his menu: he, his words, his buttons and the fish together. 100 is what norton.html says.
+$ZoomFile = Join-Path $env:LOCALAPPDATA 'NortonCat\size.txt'; $Zoom = 1.0; try { $Zoom = [math]::Max(0.5, [math]::Min(3.0, [double]"$(Get-Content $ZoomFile -ErrorAction Stop)" / 100)) } catch {}
+if ($Zoom -ne 1) { foreach ($k in 'button', 'iconPixel', 'icon', 'gap', 'row', 'wordsWidth') { if ($null -ne $D.size.$k) { $D.size.$k = $D.size.$k * $Zoom } }; foreach ($k in 'title', 'words') { $D.type.$k = [math]::Round($D.type.$k * $Zoom) } }
+$Soft = [math]::Abs($D.look.size * $Zoom * $Scale - [math]::Round($D.look.size * $Zoom * $Scale)) -gt 0.01 -and $Zoom -ne 1      # his pixels don't fit the screen's any more: the drawings are made smaller smoothly, or his stripes would flicker
+$Size = $(if ($Soft) { $D.look.size * $Zoom } else { [math]::Max(1.0, [math]::Round($D.look.size * $Zoom * $Scale)) / $Scale })      # one of his pixels is a whole number of screen pixels, so he and his cloud stay crisp
 # His letters are in norton.html too. Windows only takes a font from a file, so each version gets its own folder.
 $letters = [regex]::Matches([regex]::Match([IO.File]::ReadAllText($DesignFile), '(?s)<style id="norton-font">(.*?)</style>').Value, 'font-weight:(\d+)[^}]*?base64,([^)]+)\)'); $FontUri = ''
 if ($letters.Count) {
@@ -134,74 +142,77 @@ if ($letters.Count) {
     $dir = Join-Path $env:TEMP ('okay-claude-font-' + [BitConverter]::ToString($md5.ComputeHash($all), 0, 4).Replace('-', '')); $null = New-Item -ItemType Directory -Force $dir; $FontUri = ([Uri]"$dir\").AbsoluteUri
     foreach ($m in $letters) { $f = Join-Path $dir "$($m.Groups[1].Value).ttf"; if (-not (Test-Path $f)) { [IO.File]::WriteAllBytes($f, [Convert]::FromBase64String($m.Groups[2].Value)) } }
 }
-# Corners climb in steps the size of his pixels, the same steps as on the page.
-function Get-Steps([double]$w, [double]$h, [double]$r) {
-    $n = [math]::Floor($r / $Size + 0.5); $a = @(for ($i = 0; $i -lt $n; $i++) { $v = $n - [math]::Floor([math]::Sqrt($n * $n - ($n - $i - 0.5) * ($n - $i - 0.5)) + 0.5); , @(($v * $Size), ($i * $Size)); , @(($v * $Size), (($i + 1) * $Size)) })
-    if (-not $a.Count) { $a = @(, @(0, 0)) }; $b = $a.Clone(); [array]::Reverse($b)
-    $all = @($b | ForEach-Object { , @($_[0], $_[1]) }) + @($a | ForEach-Object { , @(($w - $_[0]), $_[1]) }) + @($b | ForEach-Object { , @(($w - $_[0]), ($h - $_[1])) }) + @($a | ForEach-Object { , @($_[0], ($h - $_[1])) })
-    [System.Windows.Media.Geometry]::Parse('M ' + (($all | ForEach-Object { '{0},{1}' -f $_[0].ToString([Globalization.CultureInfo]::InvariantCulture), $_[1].ToString([Globalization.CultureInfo]::InvariantCulture) }) -join ' L ') + ' Z')
-}
-function Add-Steps($el, [double]$r) { $el.Tag = $r; $el.Add_SizeChanged({ param($s, $a) $s.Clip = Get-Steps $s.ActualWidth $s.ActualHeight $s.Tag }) }
-$tailRows = 'BFFFFFB', '.BFFFFB', '..BFFFB', '...BFFB', '....BBB'
-$tailXaml = foreach ($k in 'B', 'F') { '<Path Fill="{0}" Data="{1}"/>' -f $(if ($k -eq 'B') { $D.color.border } else { $D.color.cloud }), (-join $(for ($y = 0; $y -lt 5; $y++) { for ($x = 0; $x -lt 7; $x++) { if ($tailRows[$y][$x] -eq $k) { "M $x,$y h 1 v 1 h -1 Z " } } })) }
+function New-Pixels([string[]]$rows, [hashtable]$fills) { $(foreach ($k in $fills.Keys) { $d = -join $(for ($y = 0; $y -lt $rows.Count; $y++) { foreach ($m in [regex]::Matches($rows[$y], "$k+")) { "M $($m.Index),$y h $($m.Length) v 1 h -$($m.Length) Z " } }); if ($d) { '<Path Fill="{0}" Data="{1}"/>' -f $fills[$k], $d } }) -join '' }      # rows of letters, one colour for each letter
+
+
 
 # The cloud over his head. {{size.gap}} and the like are filled in from the design system.
 $ButtonIds = @($D.button.PSObject.Properties.Name)
+$IconPx = $(if ($D.size.iconPixel) { $D.size.iconPixel } else { 2 * $Zoom }); if (-not $Soft) { $IconPx = [math]::Max(1.0, [math]::Round($IconPx * $Scale)) / $Scale }; $Wide = [math]::Max(9, [math]::Round($D.size.button / $Size))      # one pixel of a drawing. A button is this many of his own pixels wide.
+function Test-Disc([int]$x, [int]$y, [double]$n) { $c = ($n - 1) / 2; [math]::Pow([math]::Abs($x - $c), 3.2) + [math]::Pow([math]::Abs($y - $c), 3.2) -le [math]::Pow($c + 0.3, 3.2) }
+$discRows = @(for ($y = 0; $y -lt $Wide; $y++) { -join $(for ($x = 0; $x -lt $Wide; $x++) { if (-not (Test-Disc $x $y $Wide)) { '.' } elseif ((Test-Disc ($x - 1) $y $Wide) -and (Test-Disc ($x + 1) $y $Wide) -and (Test-Disc $x ($y - 1) $Wide) -and (Test-Disc $x ($y + 1) $Wide)) { 'F' } else { 'B' } }) })
+$scaled = '<Canvas Width="{0}" Height="{1}" HorizontalAlignment="Center" VerticalAlignment="Center"><Canvas.LayoutTransform><ScaleTransform ScaleX="{2}" ScaleY="{2}"/></Canvas.LayoutTransform>{3}</Canvas>'; $inv = [Globalization.CultureInfo]::InvariantCulture
 $buttons = foreach ($id in $ButtonIds) {
-    $b = $D.button.$id; $colours = switch ($b.kind) { 'action' { $D.color.action, $D.color.onAction } 'danger' { $D.color.danger, $D.color.text } default { $D.color.button, $D.color.text } }
-    '<Button x:Name="{0}" Tag="&#x{1};" Content="{2}" Background="{3}" Foreground="{4}"/>' -f $id, $(if ($b.icon -match '^[0-9A-Fa-f]{4}$') { $b.icon } else { '0020' }), [Security.SecurityElement]::Escape((Get-Words $b.label)), $colours[0], $colours[1]
+    $b = $D.button.$id; $c = $D.color; $colours = switch ($b.kind) { 'action' { $c.action, $c.onAction } 'danger' { $c.danger, $c.text } 'on' { $c.on, $c.text } 'off' { $c.off, $c.cloud } 'app' { $App.color, '#FFFFFF' } default { $c.button, $c.text } }
+    $rows = @($D.icon.$(if ($b.icon -eq 'app') { $App.icon } else { $b.icon })); if (-not $rows.Count) { $rows = @($D.icon.open) }
+    $level = $(if ($b.kind -eq 'on') { ($scaled -f $Wide, $Wide, $Size.ToString($inv), (New-Pixels $discRows @{ F = $c.hears })).Replace('<Canvas Width', '<Canvas x:Name="Level" Width') })      # the part of the microphone that fills when it hears you
+    '<Button x:Name="{0}" AutomationProperties.Name="{1}" Tag="{1}"><Grid>{2}{3}{4}</Grid></Button>' -f $id, ((Get-Words $b.label) -replace '^(?=\{)', '{}' | ForEach-Object { [Security.SecurityElement]::Escape($_) }), ($scaled -f $Wide, $Wide, $Size.ToString($inv), (New-Pixels $discRows @{ B = $c.border; F = $colours[0] })), $level, ($scaled -f $rows[0].Length, $rows.Count, $IconPx.ToString($inv), (New-Pixels $rows @{ '#' = $colours[1] }))
 }
 $text = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Norton's cloud" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" SizeToContent="WidthAndHeight"
-        ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" FontFamily="{{type.family}}" FontSize="{{type.button}}" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased" UseLayoutRounding="True">
+        Title="Norton's buttons" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" SizeToContent="WidthAndHeight"
+        ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" FontFamily="{{type.family}}" FontSize="{{type.title}}" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="Aliased" UseLayoutRounding="True">
   <Window.Resources>
     <Style TargetType="Button">
-      <Setter Property="Height" Value="{{size.button}}"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Padding" Value="{{size.buttonPad}},0"/><Setter Property="Margin" Value="0,0,{{size.gap}},0"/>
+      <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,{{size.gap}},0"/><Setter Property="RenderTransformOrigin" Value="0.5,0.5"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Grid><Border x:Name="Rim" Background="{{color.border}}"/><Border x:Name="Face" Background="{TemplateBinding Background}" Margin="{{PIXEL}}"/><Border x:Name="Over" Background="{{color.text}}" Opacity="0" Margin="{{PIXEL}}"/>
-          <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center">
-            <TextBlock Text="{TemplateBinding Tag}" FontFamily="{{type.icons}}" FontSize="{{size.icon}}" VerticalAlignment="Center" Margin="0,0,7,0"/>
-            <ContentPresenter VerticalAlignment="Center"/></StackPanel></Grid>
+        <Grid Background="Transparent" MinWidth="{{HIT}}" MinHeight="{{TALL}}"><ContentPresenter x:Name="Face" HorizontalAlignment="Center" VerticalAlignment="Center"><ContentPresenter.RenderTransform><TranslateTransform/></ContentPresenter.RenderTransform></ContentPresenter></Grid>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Over" Property="Opacity" Value="0.1"/></Trigger>
-          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Over" Property="Opacity" Value="0.2"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="RenderTransform"><Setter.Value><TranslateTransform Y="-{{PIXEL}}"/></Setter.Value></Setter></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="RenderTransform"><Setter.Value><TranslateTransform Y="{{PIXEL}}"/></Setter.Value></Setter></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <ControlTemplate x:Key="Rim" TargetType="Control"><Grid Visibility="{Binding Visibility}">RIM</Grid></ControlTemplate>
   </Window.Resources>
-  <StackPanel x:Name="Stage" Margin="6,6,6,0">
-    <Grid><Border x:Name="Rim" Background="{{color.border}}"/><Border x:Name="Face" Background="{{color.cloud}}" Margin="{{PIXEL}}"/>
-      <StackPanel Margin="{{size.cloudX}},{{size.cloudY}}">
-        <StackPanel Orientation="Horizontal">
-          <Rectangle x:Name="Dot" Width="{{size.dot}}" Height="{{size.dot}}" Fill="{{color.live}}" Margin="0,2,8,0" VerticalAlignment="Center"/>
-          <TextBlock x:Name="Line" Foreground="{{color.text}}" FontSize="{{type.title}}" FontWeight="Bold" AutomationProperties.LiveSetting="Assertive"/>
-        </StackPanel>
-        <TextBlock x:Name="Sub" Foreground="{{color.quiet}}" FontSize="{{type.small}}" Margin="0,2,0,0" MaxWidth="{{size.wordsWidth}}" TextWrapping="Wrap" HorizontalAlignment="Left"/>
-        <TextBlock x:Name="Words" Foreground="{{color.text}}" FontSize="{{type.words}}" Margin="0,8,0,0" Width="{{size.wordsWidth}}" TextWrapping="Wrap" HorizontalAlignment="Left"/>
-        <StackPanel x:Name="Row" Orientation="Horizontal" Margin="0,{{size.row}},-{{size.gap}},0">BUTTONS</StackPanel>
-      </StackPanel>
-    </Grid>
-    <Grid x:Name="Tail" HorizontalAlignment="Left"><Grid.LayoutTransform><ScaleTransform ScaleX="{{PIXEL}}" ScaleY="{{PIXEL}}"/></Grid.LayoutTransform>TAIL</Grid>
+  <StackPanel x:Name="Stage" Margin="6,6,6,9" MinWidth="{{STAGE}}">
+    <Grid HorizontalAlignment="Center"><Control DataContext="{Binding ElementName=Line}" Template="{StaticResource Rim}"/><TextBlock x:Name="Line" Foreground="{{color.cloud}}" FontSize="{{type.title}}" AutomationProperties.LiveSetting="Assertive"/></Grid>
+    <Grid HorizontalAlignment="Center"><Control DataContext="{Binding ElementName=Words}" Template="{StaticResource Rim}"/><TextBlock x:Name="Words" Foreground="{{color.cloud}}" FontSize="{{type.words}}" FontWeight="Bold" Padding="0,8,0,0" Width="{{size.wordsWidth}}" LineHeight="{{LINE}}" TextWrapping="Wrap" TextAlignment="Center"/></Grid>
+    <StackPanel x:Name="Row" Orientation="Horizontal" Margin="0,{{size.row}},-{{size.gap}},0" HorizontalAlignment="Center">BUTTONS</StackPanel>
   </StackPanel>
 </Window>
 '@
 $text = [regex]::Replace($text, '\{\{(\w+)\.(\w+)\}\}', { param($m) $v = $D.($m.Groups[1].Value).($m.Groups[2].Value); if ($m.Groups[1].Value -eq 'type') { $v = "$v".Replace('Norton Pixel', "$FontUri#Norton Pixel") }; [Security.SecurityElement]::Escape([Convert]::ToString($v, [Globalization.CultureInfo]::InvariantCulture)) })
-[xml]$xaml = $text.Replace('BUTTONS', $buttons -join '').Replace('TAIL', $tailXaml -join '').Replace('{{PIXEL}}', $Size.ToString([Globalization.CultureInfo]::InvariantCulture))
-$cloud = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+# His words have no box behind them. The same words in the dark, up to two pixels out on every side, close the gaps between the letters, so they stay readable on top of a page full of text.
+$rim = foreach ($x in -2..2) { foreach ($y in -2..2) { if (($x -or $y) -and [math]::Abs($x * $y) -lt 4) { '<TextBlock Text="{{Binding Text}}" FontSize="{{Binding FontSize}}" FontWeight="{{Binding FontWeight}}" Padding="{{Binding Padding}}" Width="{{Binding Width}}" LineHeight="{{Binding LineHeight}}" TextWrapping="{{Binding TextWrapping}}" TextAlignment="{{Binding TextAlignment}}" Foreground="{0}"><TextBlock.RenderTransform><TranslateTransform X="{1}" Y="{2}"/></TextBlock.RenderTransform></TextBlock>' -f $D.color.border, ($x * $IconPx).ToString($inv), ($y * $IconPx).ToString($inv) } } }
+$text = $text.Replace('{{TALL}}', ([math]::Max(44, 44 * $Zoom)).ToString($inv)).Replace('{{HIT}}', ([math]::Max(34, 44 * $Zoom)).ToString($inv)).Replace('{{STAGE}}', (230 * $Zoom).ToString($inv)).Replace('{{LINE}}', (28 * $Zoom).ToString($inv)); if ($Zoom -ne 1) { $text = $text.Replace('TextOptions.TextRenderingMode="Aliased"', 'TextOptions.TextRenderingMode="Grayscale"') }
+[xml]$xaml = $text.Replace('BUTTONS', $buttons -join '').Replace('RIM', $rim -join '').Replace('{{PIXEL}}', $Size.ToString([Globalization.CultureInfo]::InvariantCulture))
+$cloud = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml)); if ($cloud -and $good) { [IO.File]::WriteAllText($LastGood, $good) }      # it can be read and drawn: this is the look he keeps when a later one is broken
 $ui = @{ Turn = $catWin.FindName('Turn'); Cat = $catWin.FindName('Cat'); Picture = $catWin.FindName('Picture'); Room = $catWin.FindName('Room') }
-foreach ($n in @('Stage', 'Dot', 'Line', 'Sub', 'Words', 'Row', 'Tail') + $ButtonIds) { $ui[$n] = $cloud.FindName($n) }
-Add-Steps $cloud.FindName('Rim') $D.size.cloudRadius; Add-Steps $cloud.FindName('Face') ($D.size.cloudRadius - $Size); Add-Steps $ui.Dot $Size
-foreach ($id in $ButtonIds) { $b = $ui[$id]; $null = $b.ApplyTemplate(); Add-Steps $b.Template.FindName('Rim', $b) $D.size.buttonRadius; foreach ($n in 'Face', 'Over') { Add-Steps $b.Template.FindName($n, $b) ($D.size.buttonRadius - $Size) } }
+foreach ($n in @('Stage', 'Line', 'Words', 'Row', 'Level') + $ButtonIds) { $ui[$n] = $cloud.FindName($n) }
+foreach ($id in $ButtonIds) {      # no words on the buttons: point at one, or reach it with the Tab key, and the status says what it does
+    $ui[$id].Add_MouseEnter({ param($s, $a) $ui.Line.Text = $s.Tag; $script:told = $s }); $ui[$id].Add_GotKeyboardFocus({ param($s, $a) $ui.Line.Text = $s.Tag; $script:told = $s })
+    $ui[$id].Add_MouseLeave({ $script:told = $null; Update-Cloud }); $ui[$id].Add_LostKeyboardFocus({ $script:told = $null; Update-Cloud })
+}
+$script:told = $null; $script:heardYou = -1
+function Set-Heard([double]$loud) {      # how loud you are now -> how full the microphone is. In steps of one pixel.
+    if (-not $ui.Level) { return }; $n = $(if ($loud -lt 0.008) { 0 } else { [int][math]::Min($Wide - 2, [math]::Ceiling(($Wide - 2) * [math]::Min(1.0, ([math]::Log10($loud) + 2.1) / 1.8))) }); if ($n -eq $script:heardYou) { return }
+    $script:heardYou = $n; $ui.Level.Clip = New-Object System.Windows.Media.RectangleGeometry (New-Object System.Windows.Rect 0, ($Wide - 1 - $n), $Wide, ($n + 1))
+}
+Set-Heard 0
 foreach ($w in $catWin, $cloud) { $w.Add_SourceInitialized({ param($s, $a) [Desk]::SetKind((New-Object System.Windows.Interop.WindowInteropHelper $s).Handle, 0x08000080) }) }   # clickable, but a click never takes focus from what you're doing
 
 # His drawings: one picture with every frame of every pose, made by norton.html.
 $Built = $D.built; $sheetBytes = [Convert]::FromBase64String($Built.sheet)
 $Sheet = New-Object System.Windows.Media.Imaging.BitmapImage; $Sheet.BeginInit(); $Sheet.CacheOption = 'OnLoad'; $Sheet.StreamSource = New-Object IO.MemoryStream (, $sheetBytes); $Sheet.EndInit(); $Sheet.Freeze()
-$Frames = @{}
-function Get-Frame([int]$i) {
-    if (-not $Frames.ContainsKey($i)) { $f = New-Object System.Windows.Media.Imaging.CroppedBitmap $Sheet, (New-Object System.Windows.Int32Rect (($i % $Built.across) * $Built.w), ([math]::Floor($i / $Built.across) * $Built.h), $Built.w, $Built.h); $f.Freeze(); $Frames[$i] = $f }
-    $Frames[$i]
+$Frames = @{}; $EyeSheets = @(foreach ($e in @($Built.eyes)) { if ($e) { $b = New-Object System.Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.StreamSource = New-Object IO.MemoryStream (, [Convert]::FromBase64String($e)); $b.EndInit(); $b.Freeze(); $b } })      # only his pupils, half open and wide, laid out like the big picture
+function Get-Frame([int]$i, [int]$wide = 0) {      # wide: 0 = his pupils as drawn, 1 and 2 = opened
+    $key = $i + 100000 * $wide
+    if (-not $Frames.ContainsKey($key)) { $cut = New-Object System.Windows.Int32Rect (($i % $Built.across) * $Built.w), ([math]::Floor($i / $Built.across) * $Built.h), $Built.w, $Built.h; $f = New-Object System.Windows.Media.Imaging.CroppedBitmap $Sheet, $cut; $f.Freeze()
+        if ($wide) { $v = New-Object System.Windows.Media.DrawingVisual; [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($v, 'NearestNeighbor'); $x = $v.RenderOpen(); foreach ($one in $f, (New-Object System.Windows.Media.Imaging.CroppedBitmap $EyeSheets[$wide - 1], $cut)) { $x.DrawImage($one, (New-Object System.Windows.Rect 0, 0, $Built.w, $Built.h)) }; $x.Close(); $f = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $Built.w, $Built.h, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32); $f.Render($v); $f.Freeze() }
+        if ($Soft) { foreach ($step in @(4, 'NearestNeighbor'), @(($Size * $Scale), 'HighQuality')) { $w = [math]::Round($Built.w * $step[0]); $h = [math]::Round($Built.h * $step[0]); $v = New-Object System.Windows.Media.DrawingVisual; [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($v, $step[1]); $x = $v.RenderOpen(); $x.DrawImage($f, (New-Object System.Windows.Rect 0, 0, $w, $h)); $x.Close(); $f = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $w, $h, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32); $f.Render($v); $f.Freeze() } }
+        $Frames[$key] = $f }
+    $Frames[$key]
 }
 $CatW = $Built.w * $Size; $CatH = $Built.h * $Size; $ui.Picture.Width = $CatW; $ui.Picture.Height = $CatH
 $Half = 48 * $Size; $ui.Room.Width = $ui.Room.Height = 2 * $Half; $CatHwnd = (New-Object System.Windows.Interop.WindowInteropHelper $catWin).EnsureHandle()      # his window: the drawing sits in it by the point that touches the ledge, so he can lean, climb and hang
@@ -209,8 +220,9 @@ $Mid = 23 * $Size; $Reach = 26 * $Size; $Turn = 33 * $Size      # from his feet 
 $Body = 40 * $Size; $Tall = 46 * $Size; $Edge = $Body * 0.6      # how much of the frame is cat. Edge: how near he walks to the end of a ledge
 $Cycle = @{}; $Pins = @{}      # for each pose: how long one round takes, and the point of each drawing that touches what he is on
 foreach ($p in $D.pose.PSObject.Properties) { $Cycle[$p.Name] = $(if ($p.Value.stride) { 600 } else { $p.Value.ms }); $Pins[$p.Name] = @($Built.pin.($p.Name)) }
-$Stance = @{ sit = $false; play = $false; wash = $false; nap = $false; walk = $true; run = $true; lick = $true; stretch = $true; scare = $true }      # poses he sits in, and poses he stands in
+$Stance = @{ sit = $false; call = $false; muted = $false; play = $false; wash = $false; nap = $false; purr = $false; stalk = $true; eat = $true; walk = $true; run = $true; lick = $true; stretch = $true; scare = $true }      # poses he sits in, and poses he stands in
 $Does = $D.does; $Go = $D.motion
+$HasGear = $null -ne $Built.at.call; $HasHeld = $null -ne $Built.at.held; $Scruff = $(if ($HasHeld) { 46 } else { 25 }) * $Size; $Neck = 25 * $Size; $HeldMid = 12 * $Size      # Scruff: from your hand down to his feet as he hangs. Neck: the same when he stands. HeldMid: from your hand to the middle of his window.
 
 # ---- the screens. Each one is a room with its own floor (taskbar), ceiling and walls. Where two screens touch there is no wall: he goes through.
 function Get-Screens { [Desk]::Screens([bool]$Does.hideFullScreen) }
@@ -237,12 +249,29 @@ $Dice = New-Object Random; $script:Rooms = @(Read-Rooms); $a = $script:Rooms | W
 # x, y: where he touches what he is on. side: '' standing, 'wall' on a wall, 'top' under the ceiling; wall: 1 when the wall is to his right, -1 to his left. lx, ly: from there to his middle.
 # on: the window he stands on (0 = the taskbar), and win: its left, top, right. plan: what he is going to do, one step at a time.
 $cat = @{ x = $a.Right - $CatW; y = $a.Bottom; on = [IntPtr]::Zero; from = $f[0]; to = $f[1]; win = $null; tour = $null; plan = New-Object Collections.ArrayList; act = $null; until = (Get-Now).AddSeconds(6); nap = $false
-          flip = $false; pose = ''; poseAt = Get-Now; pin = @(0, 0); side = ''; wall = 1; lx = 0; ly = -$Mid; up = $false; riseAt = $null; turnAt = $null; turnTo = $false; paces = 0; busy = $false; through = $false; drag = $null; still = $false; hidden = $false; covered = $false; mood = 'idle'; phrase = $true; talking = $false; mouth = 0; heardAt = [datetime]::MinValue; open = $false; closeAt = $null; pic = ''
-          last = Get-Now; mouse = @(0, 0); mouseAt = [datetime]::MinValue; mouseSpeed = 0; playAfter = (Get-Now).AddSeconds(3); zoomUntil = [datetime]::MinValue; tired = $false; zoomAt = (Get-Now).AddMinutes($Go.zoomEvery * (0.5 + $Dice.NextDouble())); lookAt = [datetime]::MinValue; scaredAt = [datetime]::MinValue; corner = $false }
+          flip = $false; pose = ''; poseAt = Get-Now; pin = @(0, 0); side = ''; wall = 1; lx = 0; ly = -$Mid; up = $false; riseAt = $null; turnAt = $null; turnTo = $false; paces = 0; busy = $false; through = $false; drag = $null; still = $false; follow = $false; aim = $null; aimAt = [datetime]::MinValue; swing = 0.0; spin = 0.0; gear = 0.0; mic = 0.0; hidden = $false; covered = $false; mood = 'idle'; phrase = $true; talking = $false; mouth = 0; heardAt = [datetime]::MinValue; open = $false; closeAt = $null; pic = ''
+          last = Get-Now; mouse = @(0, 0); mouseAt = [datetime]::MinValue; mouseSpeed = 0; wide = 0; wideUntil = [datetime]::MinValue; playAfter = (Get-Now).AddSeconds(3); zoomUntil = [datetime]::MinValue; tired = $false; zoomAt = (Get-Now).AddMinutes($Go.zoomEvery * (0.5 + $Dice.NextDouble())); lookAt = [datetime]::MinValue; scaredAt = [datetime]::MinValue; corner = $false
+          away = $false; awake = 0; was = @(0, 0); typed = 0; keyAt = [datetime]::MinValue; pounceAt = (Get-Now).AddSeconds(20); treat = $null; petAt = [datetime]::MinValue; strokes = 0; strokeX = 0.0; strokeW = 0 }      # away: you left, he sleeps. awake: how long the mouse has been moving again. keyAt: your last key press. treat: the fish
 
+# ---- his voice: short WAV files in the folder sounds. A file named meow-3.wav is one more meow, so your own recordings go in the same way.
+$SoundFolder = Join-Path $PSScriptRoot 'sounds'; $VolumeFile = Join-Path $env:LOCALAPPDATA 'NortonCat\volume.txt'; $Player = New-Object System.Media.SoundPlayer; $script:Sounds = @{}; $script:lastSound = @{}; $script:soundAt = [datetime]::MinValue
+$script:Volume = $(if ($null -eq $Does.volume) { 0.0 } else { [double]$Does.volume })
+try { $v = @((Get-Content $VolumeFile -ErrorAction Stop) -split ' '); if ([double]$v[1] -eq $script:Volume) { $script:Volume = [math]::Max(0.0, [math]::Min(100.0, [double]$v[0])) } } catch {}      # what you picked in his menu, until norton.html says something new
+function Read-Sounds {
+    $script:Sounds = @{}; if ($script:Volume -le 0) { return }
+    foreach ($f in @(Get-ChildItem -LiteralPath $SoundFolder -Filter *.wav -ErrorAction SilentlyContinue)) { try { $k = $f.BaseName -replace '-\d+$'; $b = [Desk]::Softer([IO.File]::ReadAllBytes($f.FullName), $script:Volume / 100); $script:Sounds[$k] = @($script:Sounds[$k] | Where-Object { $_ }) + @{ data = $b; long = ($b.Length - 44) / [BitConverter]::ToInt32($b, 28) } } catch { Write-Log "sound $($f.Name) left out: $($_.Exception.Message)" } }
+}
+function Play-Sound([string]$kind) {      # gives how long it lasts, 0 when he stays quiet: on a call, while you can't see him, or with the volume off
+    $all = @($script:Sounds[$kind] | Where-Object { $_ }); $now = Get-Now; if (-not $all.Count -or $cat.mood -ne 'idle' -or -not $catWin.IsVisible -or $now -lt $script:soundAt) { return 0 }
+    $n = $Dice.Next($all.Count); if ($all.Count -gt 1 -and $n -eq $script:lastSound[$kind]) { $n = ($n + 1) % $all.Count }; $script:lastSound[$kind] = $n; $one = $all[$n]; try { $Player.Stream = New-Object IO.MemoryStream (, $one.data); $Player.Play() } catch { Write-Log "no sound: $($_.Exception.Message)"; return 0 }
+    $script:soundAt = $now.AddSeconds([math]::Min(0.6, $one.long)); if ($kind -eq 'meow') { $script:meowing = (Get-Date).AddSeconds($one.long + 1.2) }; $one.long }
+function Set-Volume([double]$to) { $script:Volume = $to; Read-Sounds; try { $null = New-Item -ItemType Directory -Force (Split-Path $VolumeFile); Set-Content $VolumeFile "$to $(if ($null -eq $Does.volume) { 0 } else { $Does.volume })" } catch { Write-Log "volume not kept: $($_.Exception.Message)" }; if ($to -le 0) { $Player.Stop() } else { Start-Meow } }
+function Start-Meow { if ($cat.mood -ne 'idle') { return }; if ($Calm -or $cat.side -or $cat.drag -or (Test-Busy)) { [void](Play-Sound 'meow') } else { Set-Plan @(@{ do = 'meow' }) } }      # with his mouth open, when he sits or stands somewhere
+function Get-MeowTime { (Get-Now).AddMinutes($(switch ("$($Does.meows)") { 'rarely' { 20 } 'some' { 6 } default { 1.5 } }) * (0.5 + $Dice.NextDouble())) }
+Read-Sounds; $script:meowAt = Get-MeowTime
 function Show-Frame([string]$pose, [string]$key, [double]$part) {      # part: 0 to 1, how far through the pose he is
-    $n = $D.pose.$pose.frames; $f = [int][math]::Floor([math]::Max(0.0, [math]::Min(0.999, $part)) * $n); $i = $Built.at.$key + $f; if ("$i$($cat.flip)" -eq $cat.pic) { return }
-    $cat.pic = "$i$($cat.flip)"; $cat.pose = $pose; $ui.Picture.Source = Get-Frame $i; $ui.Turn.ScaleX = $(if ($cat.flip) { -1 } else { 1 })
+    $n = $D.pose.$pose.frames; $f = [int][math]::Floor([math]::Max(0.0, [math]::Min(0.999, $part)) * $n); $i = $Built.at.$key + $f; if ("$i$($cat.flip)$($cat.wide)" -eq $cat.pic) { return }
+    $cat.pic = "$i$($cat.flip)$($cat.wide)"; $cat.pose = $pose; $ui.Picture.Source = Get-Frame $i $cat.wide; $ui.Turn.ScaleX = $(if ($cat.flip) { -1 } else { 1 })
     $all = $Pins[$pose]; $pin = $(if ($all.Count -gt 1) { $all[$f] } else { $all[0] }); if ($pin[0] -ne $cat.pin[0] -or $pin[1] -ne $cat.pin[1]) { $cat.pin = $pin; Move-Windows }
 }
 function Set-Picture([string]$pose, [bool]$shut = $false, [bool]$mouth = $false, [double]$part = -1) {      # without a part it goes round and round, and he sits down or gets up first when he has to
@@ -253,9 +282,18 @@ function Set-Picture([string]$pose, [bool]$shut = $false, [bool]$mouth = $false,
         $cat.up = $Stance[$pose]
     }
     $cat.riseAt = $null; if ($pose -ne $cat.pose) { $cat.poseAt = $now }
-    $key = $pose; if ($pose -eq 'sit' -and ($shut -or $mouth)) { $key = 'sit-' + $(if ($shut) { 's' }) + $(if ($mouth) { 'o' }) }
+    $key = $pose; if ($pose -in 'sit', 'call', 'muted' -and ($shut -or $mouth)) { $key = "$pose-" + $(if ($shut) { 's' }) + $(if ($mouth) { 'o' }) }
     Show-Frame $pose $key $(if ($Calm) { 0 } elseif ($part -ge 0) { $part } else { ($now - $cat.poseAt).TotalMilliseconds / $Cycle[$pose] % 1 })
 }
+function Step-Gear([double]$dt) {      # his headphones: on for a call, off after it. The microphone goes up when you mute and comes down when you unmute. $true while one of them moves.
+    $on = $cat.mood -in 'starting', 'live', 'muted'; $up = [int]($cat.mood -eq 'muted'); if (-not $HasGear -or (-not $on -and $cat.gear -le 0)) { return $false }
+    if ($Calm) { $cat.gear = [int]$on; $cat.mic = $up; return $false }
+    if ($cat.up) { Set-Picture 'sit'; return $true }      # first he sits down
+    if (($cat.gear -ge 1 -or $cat.mic -gt 0) -and $cat.mic -ne $up) { $cat.mic = [math]::Max(0.0, [math]::Min(1.0, $cat.mic + $(if ($up) { 1 } else { -1 }) * $dt * 1000 / $Cycle.mic)); Set-Beat 16; Show-Frame 'mic' 'mic' $cat.mic; return $true }
+    if ($cat.gear -ne [int]$on) { $cat.gear = [math]::Max(0.0, [math]::Min(1.0, $cat.gear + $(if ($on) { 1 } else { -1.5 }) * $dt * 1000 / $Cycle.phones)); Set-Beat 16; Show-Frame 'phones' 'phones' $cat.gear; return $true }
+    $false
+}
+function Get-Seat([string]$plain) { if ($cat.gear -lt 1) { $plain } elseif ($plain -eq 'held') { $(if ($cat.mood -eq 'muted') { 'heldmuted' } else { 'heldcall' }) } else { $(if ($cat.mood -eq 'muted') { 'muted' } else { 'call' }) } }      # the same pose, with his headphones on
 function Get-Up { if (-not $cat.up) { Set-Picture 'walk' }; $cat.up }      # $true once he stands
 function Set-Facing([bool]$left) {      # $true once he faces that way. He turns round, he doesn't flip over like a card.
     if ($Calm) { $cat.flip = $left; return $true }
@@ -275,13 +313,12 @@ function Move-Windows {
     $px = [math]::Round($cat.x * $Scale); $py = [math]::Round($cat.y * $Scale); $mx = [math]::Round(($cat.x + $cat.lx) * $Scale); $my = [math]::Round(($cat.y + $cat.ly) * $Scale); $hp = [math]::Round($Half * $Scale)
     [Desk]::Move($CatHwnd, $mx - $hp, $my - $hp)      # the window follows his middle, and the drawing hangs in it by the point he touches
     $dx = ($px - $mx) / $Scale; if ($cat.flip) { $dx = -$dx }
-    [System.Windows.Controls.Canvas]::SetLeft($ui.Picture, $Half + $dx - $cat.pin[0] * $Size); [System.Windows.Controls.Canvas]::SetTop($ui.Picture, $Half + ($py - $my) / $Scale - $cat.pin[1] * $Size)
+    [System.Windows.Controls.Canvas]::SetLeft($ui.Picture, $Half + $dx - [math]::Round($cat.pin[0] * $Size * $Scale) / $Scale); [System.Windows.Controls.Canvas]::SetTop($ui.Picture, $Half + ($py - $my) / $Scale - [math]::Round($cat.pin[1] * $Size * $Scale) / $Scale)
     if (-not $cloud.IsVisible) { return }
-    $area = Get-Area; $w = $cloud.ActualWidth; $h = $cloud.ActualHeight; $top = $cat.y - $Tall - $h - 6
+    $area = Get-Area; $w = $cloud.ActualWidth; $h = $cloud.ActualHeight; $top = $cat.y - $(if ($cat.drag -and $HasHeld) { 17 * $Size } else { $Tall }) - $h - 12
     $beside = $top -lt $area.Top                   # no room over his head (he is up near the top): the cloud goes next to him
-    $left = $(if (-not $beside) { $cat.x - $w * 0.62 } elseif ($cat.x + $Body * 0.7 + $w -lt $area.Right) { $cat.x + $Body * 0.7 } else { $cat.x - $Body * 0.7 - $w })
+    $x = $cat.x + $cat.lx; $left = $(if (-not $beside) { $x - $w / 2 } elseif ($x + $Body * 0.7 + $w -lt $area.Right) { $x + $Body * 0.7 } else { $x - $Body * 0.7 - $w })
     $left = [math]::Max($area.Left, [math]::Min($area.Right - $w, $left))
-    $ui.Tail.Opacity = [int](-not $beside); $ui.Tail.Margin = "$([math]::Round([math]::Max(24.0, [math]::Min($w - 60, $cat.x - $left - 24)))),$(-$Size),0,0"
     $cloud.Left = [math]::Round($left); $cloud.Top = [math]::Round([math]::Max($area.Top, $top))
 }
 $cloud.Add_SizeChanged({ Move-Windows })
@@ -302,31 +339,40 @@ function Get-StateKey {
     switch ($cat.mood) {
         'live' { if (-not $cat.open) { 'folded' } elseif ($cat.talking) { 'talking' } else { 'listening' } }
         'muted' { if (-not $cat.open) { 'foldedMuted' } elseif ($cat.talking) { 'mutedTalking' } else { 'muted' } }
-        'idle' { $n = Get-News; if ($n) { $n.state } elseif ($cat.phrase) { 'idle' } else { 'deaf' } }
+        'idle' { $n = Get-News; if ($n) { $n.state } elseif ($cat.treat -and $D.state.treat) { 'treat' } elseif ($cat.follow -and $D.state.following) { 'following' } elseif ($cat.phrase) { 'idle' } else { 'deaf' } }
         default { $cat.mood }
     }
 }
 function Update-Cloud {
-    $s = $D.state.(Get-StateKey); $who = $(if ($cat.mood -eq 'idle') { "$((Get-News).name)" }); $line = (Get-Words $s.line).Replace('{agent}', $who); $sub = (Get-Words "$($s.sub)").Replace('{agent}', $who)
+    $s = $D.state.(Get-StateKey); $who = $(if ($cat.mood -eq 'idle') { "$((Get-News).name)" }); $line = (Get-Words $s.line).Replace('{agent}', $who)
     $see = { param($yes) if ($yes) { 'Visible' } else { 'Collapsed' } }
-    $ui.Dot.Visibility = & $see $s.live
-    $ui.Sub.Text = $sub; $ui.Sub.Visibility = & $see $sub
     $ui.Words.Visibility = & $see ($s.live -and $cat.open -and $ui.Words.Text)
-    $show = @($s.buttons | Where-Object { ($_ -ne 'see' -or ($cat.news -and $cat.news.app)) -and ($_ -notin 'mute', 'unmute' -or $App.mute.Count) }); $ui.Row.Visibility = & $see $show.Count
+    $show = @($s.buttons | Where-Object { ($_ -ne 'see' -or ($cat.news -and $cat.news.app)) -and ($_ -ne 'follow' -or -not $Calm) -and ($_ -ne 'treat' -or $HasTreat) -and ($_ -notin 'mute', 'unmute' -or $App.mute.Count) }); $ui.Row.Visibility = & $see $show.Count
     foreach ($id in $ButtonIds) { $ui[$id].Visibility = & $see ($show -contains $id) }
-    if ($ui.Line.Text -ne $line) {
+    if ($script:told -and -not $script:told.IsVisible) { $script:told = $null }; if ($ui.Line.Text -ne $line -and -not $script:told) {
         $ui.Line.Text = $line
         $peer = [System.Windows.Automation.Peers.UIElementAutomationPeer]::CreatePeerForElement($ui.Line); if ($peer) { $peer.RaiseAutomationEvent('LiveRegionChanged') }
     }
-    [System.Windows.Automation.AutomationProperties]::SetName($ui.Cat, "$($D.look.name). $line. " + $(if ($cat.open) { 'Close his cloud' } else { 'Open his cloud' }))
+    [System.Windows.Automation.AutomationProperties]::SetName($ui.Cat, "$($D.look.name). $line. " + $(if ($cat.open) { 'Hide his buttons' } else { 'Show his buttons' }))
 }
 function Set-Words([string]$words) {      # Claude's words, the newest end of them
     if ($words.Length -gt 170) { $words = $words.Substring($words.Length - 170); $words = '...' + $words.Substring([math]::Max(0.0, $words.IndexOf(' '))) }
     if ($ui.Words.Text -ne $words) { $ui.Words.Text = $words; Update-Cloud }
 }
+function Split-Words([string]$text) {      # pieces short enough to read over his head, cut after a sentence where that works
+    $piece = ''; foreach ($word in $text -split ' ') { if ($piece -and ($piece.Length + $word.Length -gt 100 -or ($piece.Length -ge 40 -and $piece -match '[.?!\u0964]$'))) { $piece; $piece = '' }; $piece = "$piece $word".Trim() }; if ($piece) { $piece }
+}
+$script:saidId = ''; $script:saidAt = Get-Date
+function Step-Said([datetime]$now) {      # Claude's sentences, piece by piece, about as fast as they are said. The last piece stays until he has been quiet for a while.
+    $said = $box.said; if (-not $said) { return }; if ($said.id -ne $script:saidId) { $script:saidId = $said.id; $script:saidAt = $now }
+    if ($cat.talking) { $script:quietAt = $now.AddSeconds(8) }
+    $at = ($now - $script:saidAt).TotalSeconds * 14; $pieces = @(Split-Words $said.text); $n = 0; foreach ($p in $pieces) { if ($at -lt $p.Length -or $n -eq $pieces.Count - 1) { break }; $at -= $p.Length; $n++ }
+    if ($n -eq $pieces.Count - 1 -and $at -gt $pieces[$n].Length + 112 -and $now -gt $script:quietAt) { Set-Words '' } else { Set-Words $pieces[$n] }
+}
+$script:quietAt = Get-Date
 function Set-Mood([string]$mood) {      # idle | starting | live | muted | failed
     if ($mood -eq $cat.mood) { return }
-    $was = $cat.mood; $cat.mood = $mood; $cat.news = $null; $cat.talking = $false; $cat.mouth = 0; Stop-Plan 8
+    $was = $cat.mood; $cat.mood = $mood; $cat.news = $null; if ($mood -ne 'idle') { $Player.Stop(); $cat.away = $false; Remove-Treat }; $cat.talking = $false; $cat.mouth = 0; Stop-Plan 8
     if ($mood -eq 'idle') { $ui.Words.Text = ''; Set-Cloud $false }
     elseif ($mood -eq 'failed') { Set-Cloud $true 12 }
     elseif ($mood -eq 'starting') { Set-Cloud $true }
@@ -336,7 +382,7 @@ function Set-Mood([string]$mood) {      # idle | starting | live | muted | faile
 }
 function Show-Cat {      # hidden by you, or a full-screen film: he goes away. During a call he always shows.
     $show = $cat.mood -ne 'idle' -or -not ($cat.hidden -or $cat.covered)
-    if ($show -and -not $catWin.IsVisible) { $catWin.Show(); Move-Windows } elseif (-not $show -and $catWin.IsVisible) { Set-Cloud $false; $catWin.Hide() }
+    if ($show -and -not $catWin.IsVisible) { $catWin.Show(); Move-Windows } elseif (-not $show -and $catWin.IsVisible) { Remove-Treat; Set-Cloud $false; $catWin.Hide() }
 }
 
 # ---- news from other AI apps. Each writes one word, work, ask, done or gone, to a file of its own (see agents.ps1). He looks twice a second.
@@ -349,7 +395,7 @@ function Get-News {      # what he has to say about them: the news he is telling
     foreach ($w in 'ask', 'work') { $ids = @($script:doing.Keys | Where-Object { $a = $script:doing[$_]; $a.what -eq $w -and ([DateTime]::UtcNow - $a.at).TotalMinutes -lt $(if ($w -eq 'ask') { 10 } else { 120 }) } | Sort-Object); if ($ids.Count) { return @{ state = $(if ($w -eq 'ask') { 'agentAsk' } else { 'agentWork' }); name = (@($ids | ForEach-Object { Get-AgentName $_ }) -join ', ') } } }
 }
 function Read-News {
-    foreach ($f in @(Get-ChildItem $NewsFolder -Filter *.txt -File -ErrorAction SilentlyContinue)) {
+    foreach ($f in @(Get-ChildItem -LiteralPath $NewsFolder -Filter *.txt -File -ErrorAction SilentlyContinue)) {
         $id = $f.BaseName.ToLower(); $a = $script:doing[$id]; $at = $f.LastWriteTimeUtc
         if ($at -le $script:newsFrom -or ($a -and $a.at -eq $at) -or $id -notmatch '^[a-z0-9 ._-]{1,24}$') { continue }
         try { $what = "$([IO.File]::ReadAllText($f.FullName))".Trim() } catch { continue }      # being written right now: next time
@@ -368,7 +414,7 @@ function Show-News {      # never during a call, never over a film, never while 
     foreach ($id in @($script:doing.Keys)) {
         $a = $script:doing[$id]; if (-not $a.tell) { continue }; $a.tell = $false
         if (($a.what -eq 'done' -and ([DateTime]::UtcNow - $a.at).TotalSeconds -gt 90) -or (Test-Watching $id)) { continue }
-        $win = $(if ($Agents.Contains($id)) { Get-Process @($Agents[$id].app) -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 })
+        $win = $(if ($Agents.Contains($id) -and @($Agents[$id].app).Count) { Get-Process @($Agents[$id].app) -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1 })
         $cat.news = @{ id = $id; name = (Get-AgentName $id); state = $(if ($a.what -eq 'ask') { 'agentAsk' } else { 'agentDone' }); app = $win.MainWindowHandle }
         if (-not (Test-Busy)) { $up = [bool]$cat.side; Stop-Plan 8; if (-not $Calm) { Set-Plan $(if ($up) { @{ do = 'let' }, @{ do = 'pose'; pose = 'play'; s = 1.6 } } else { , @{ do = 'pose'; pose = 'play'; s = 1.6 } }) } }      # he waves a paw at you
         Set-Cloud $true $(if ($a.what -eq 'ask') { 600 } else { $Go.closeAfter + 4 }); return
@@ -429,14 +475,14 @@ function Start-Wall([bool]$asked = $false) {      # up a wall: the side of a win
     Set-Plan $steps; $true
 }
 function Get-RunAway { $area = Get-Area; $far = 260 + $Dice.Next(260); if ($cat.x + $far -gt $area.Right - $Edge -or ($cat.x - $far -gt $area.Left + $Edge -and $Dice.Next(2))) { $far = -$far }; @{ do = 'go'; by = $far; run = $true } }
-function Start-Scare([bool]$gone) {      # his window went away: jump out of his skin and run. It only moved: puff up and hang on.
+function Start-Scare([bool]$gone) { if ($gone -or $Dice.Next(3) -eq 0) { [void](Play-Sound 'hiss') }      # his window went away: jump out of his skin and run. It only moved: puff up and hang on.
     $cat.scaredAt = Get-Now
     if ($gone) { Set-Plan $(if ($Does.scare) { @{ do = 'pose'; pose = 'scare'; s = 0.4 }, @{ do = 'fall' }, (Get-RunAway), @{ do = 'pose'; pose = 'scare'; s = 0.7 } } else { , @{ do = 'fall' } }) }
     elseif ($cat.corner -and $Does.fall -and (Test-Luck $Go.fallChance)) { Start-Slip }
     elseif ($Does.scare) { Set-Plan @(@{ do = 'pose'; pose = 'scare'; s = 0.8 }) }
 }
 function Start-Slip { $out = $(if ($cat.x -gt ($cat.from + $cat.to) / 2) { 1 } else { -1 }); Set-Plan @(@{ do = 'pose'; pose = 'scare'; s = 0.25 }, @{ do = 'fall'; out = $out }, @{ do = 'pose'; pose = 'sit'; shut = $true; s = 1.2 }) }
-function Start-Zoomies { if ($Calm -or $cat.mood -ne 'idle') { return }; Set-Cloud $false; Set-Plan @(@{ do = 'pose'; pose = 'scare'; s = 0.3 }); $cat.zoomUntil = (Get-Now).AddSeconds($Go.zoomFor); $cat.until = $cat.zoomUntil.AddSeconds(2); $cat.tired = $true; $cat.zoomAt = (Get-Now).AddMinutes($Go.zoomEvery * (0.5 + $Dice.NextDouble())) }
+function Start-Zoomies { if ($Calm -or $cat.mood -ne 'idle') { return }; $cat.follow = $false; Set-Cloud $false; Set-Plan @(@{ do = 'pose'; pose = 'scare'; s = 0.3 }); $cat.zoomUntil = (Get-Now).AddSeconds($Go.zoomFor); $cat.until = $cat.zoomUntil.AddSeconds(2); $cat.tired = $true; $cat.zoomAt = (Get-Now).AddMinutes($Go.zoomEvery * (0.5 + $Dice.NextDouble())) }
 # ---- from screen to screen
 function Get-Way($to, [bool]$run = $false) {      # the steps from here to the floor of another screen, over the screens in between. Nothing when a film blocks the way.
     $here = Get-Area; $from = @{ $here.Id = $null }; $next = New-Object Collections.Queue; $next.Enqueue($here)
@@ -489,6 +535,7 @@ function Update-Rooms {      # looks now and then: a screen was plugged in or ta
     } elseif (-not $cat.win) { $f = Get-Floor $r; $cat.from = $f[0]; $cat.to = $f[1]; if (-not (Test-Busy) -and $cat.mood -eq 'idle') { Stop-Plan 2 } }
 }
 function Choose-Next {
+    if (-not $Calm -and -not $cat.nap -and $script:Volume -gt 0 -and (Get-Now) -ge $script:meowAt) { $script:meowAt = Get-MeowTime; Start-Meow; return }
     $now = Get-Now; $rest = $Go.restMin + ($Go.restMax - $Go.restMin) * $Dice.NextDouble(); $cat.until = $now.AddSeconds($rest)
     if ($Calm) { return }
     if ($cat.nap) { $cat.nap = $false; Set-Plan @(@{ do = 'pose'; pose = 'stretch'; s = $D.pose.stretch.ms / 1000; once = $true }); $cat.until = $now.AddSeconds($rest); return }
@@ -532,7 +579,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             else { $far = 260 + $Dice.Next(380); if ($cat.x -gt ($cat.from + $cat.to) / 2) { $far = -$far }; [void]$cat.plan.Add(@{ do = 'go'; by = $far; run = $true; dash = $true }) }
         }
         if (-not $cat.plan.Count) { return $false }
-        $s = $cat.act = $cat.plan[0]; $cat.plan.RemoveAt(0); $s.at = $now; $s.v = 0.0; $cat.busy = $true; $cat.corner = $s.do -eq 'corner'; Set-Through ($s.do -ne 'let' -and ([bool]$s.through -or ($cat.side -and -not $cat.win)))      # on the screen's own edges he is never in the way of a click
+        $s = $cat.act = $cat.plan[0]; $cat.plan.RemoveAt(0); $s.at = $now; $s.v = [double]$s.v; $cat.busy = $true; $cat.corner = $s.do -eq 'corner'; Set-Through ($s.do -ne 'let' -and ([bool]$s.through -or ($cat.side -and -not $cat.win)))      # on the screen's own edges he is never in the way of a click
         if ($s.do -eq 'go') {
             if ($null -ne $s.by) { $s.x = $cat.x + $s.by; if ($s.x -gt $cat.to - $Edge -or $s.x -lt $cat.from + $Edge) { $s.x = $cat.x - $s.by } }
             if (-not $s.free) { $s.x = [math]::Max($cat.from + $Edge, [math]::Min($cat.to - $Edge, $s.x)) }
@@ -544,19 +591,19 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             }
             $s.x0 = $cat.x; $s.y0 = $cat.y
             $to = $(if ($s.to) { $script:Rooms | Where-Object { $_.Id -eq $s.to } }); $area = Get-Area; $f = Get-Floor $area
-            if ($s.grab) { $s.edge = $s.x1; $s.x1 -= $s.grab * $Reach; $s.y1 += $Reach } elseif ($to) { $s.y1 = $to.Bottom } else {
+            if ($s.leap) { $s.x1 = [math]::Max($cat.from + $Edge * 0.6, [math]::Min($cat.to - $Edge * 0.6, $s.m[0] - $s.w * 27 * $Size)); $s.y1 = $cat.y } elseif ($s.grab) { $s.edge = $s.x1; $s.x1 -= $s.grab * $Reach; $s.y1 += $Reach } elseif ($to) { $s.y1 = $to.Bottom } else {
                 $s.x1 = [math]::Max($f[0] + $Edge * 0.6, [math]::Min($f[1] - $Edge * 0.6, $cat.x))
                 if ($s.out) { $s.x1 = [math]::Max($f[0] + $Edge, [math]::Min($f[1] - $Edge, $cat.x + $s.out * $Body * 1.1)); $cat.x = $s.x1; $s.perch = Get-Below; $cat.x = $s.x0 } elseif ($s.do -ne 'hop') { $s.perch = Get-Below }
                 if ($s.perch) { $s.x1 = [math]::Max($s.perch.Left / $Scale + $Edge, [math]::Min($s.perch.Right / $Scale - $Edge, $s.x1)); $s.y1 = $s.perch.Top / $Scale } else { $s.y1 = $area.Bottom }
             }
-            $high = [math]::Min($s.y0, $s.y1) - $(if ($s.do -ne 'hop') { if ($s.out) { 14 } else { 0 } } elseif ($s.y1 -ge $s.y0) { 26 } else { 34 }); $s.v0 = -[math]::Sqrt(2 * $Pull * ($s.y0 - $high)); $s.air = [math]::Max(0.05, -$s.v0 / $Pull + [math]::Sqrt(2 * [math]::Max(0.0, $s.y1 - $high) / $Pull))
+            $s.high = $high = [math]::Min($s.y0, $s.y1) - $(if ($s.leap) { [math]::Max(26.0, [math]::Min(150.0, $cat.y - $s.m[1] - $Mid)) } elseif ($s.do -ne 'hop') { if ($s.out) { 14 } else { 0 } } elseif ($s.y1 -ge $s.y0) { 26 } else { 34 }); $s.v0 = -[math]::Sqrt(2 * $Pull * ($s.y0 - $high)); $s.air = [math]::Max(0.05, -$s.v0 / $Pull + [math]::Sqrt(2 * [math]::Max(0.0, $s.y1 - $high) / $Pull))
             $s.pre = $(if ($s.do -eq 'hop') { 0.24 } else { 0 }); $s.land = $(if ($s.grab) { 0.3 } else { 0.28 }); if ($now -lt $cat.zoomUntil) { $s.pre *= 0.55; $s.land *= 0.6 }; if ($Calm) { $s.pre = $s.land = 0; $s.air = 0.001 }
         }
     }
     $s = $cat.act; $since = ($now - $s.at).TotalSeconds
     switch ($s.do) {
         'go' {
-            if (-not $s.run -and -not $cat.side -and (Test-Touch)) { Set-Beat 60; Set-Picture 'sit'; $s.at = $now; $s.v = 0.0; return $true }      # you are reaching for him: he waits
+            if (-not $s.run -and -not $cat.side -and -not $cat.treat -and (Test-Touch)) { Set-Beat 60; Set-Picture 'sit'; $s.at = $now; $s.v = 0.0; return $true }      # you are reaching for him: he waits. Not with a treat: your hand is on him because you gave it to him
             Set-Beat 16; $left = $s.x - $cat.x; if (-not $cat.side -and -not (Get-Up)) { $s.at = $now; return $true }
             if ([math]::Abs($left) -gt 1 -and -not $cat.side -and -not (Set-Facing ($left -lt 0))) { $s.at = $now; $s.v = 0.0; return $true }
             $far = [math]::Abs($left); $step = $dt * (Get-Speed $s $(if ($s.run) { $Go.runSpeed } elseif ($s.pace) { $s.pace } else { $Go.walkSpeed }) $far $dt)
@@ -565,8 +612,8 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
         }
         'climb' {      # up a wall, or backing down it. On a window he waits when you reach for him.
             Set-Beat 16; if ($cat.side -ne 'wall') { $cat.act = $null; return $true }
-            if ($cat.win -and (Test-Touch)) { Set-Picture 'cling'; $s.at = $now; $s.v = 0.0; return $true }
-            $left = $s.y - $cat.y; $far = [math]::Abs($left); $step = $dt * (Get-Speed $s ($Go.climbSpeed * $(if ($now -lt $cat.zoomUntil) { 3.5 } else { 1 })) $far $dt)
+            if ($cat.win -and -not $s.fast -and -not $cat.treat -and (Test-Touch)) { Set-Picture 'cling'; $s.at = $now; $s.v = 0.0; return $true }
+            $left = $s.y - $cat.y; $far = [math]::Abs($left); $step = $dt * (Get-Speed $s ($Go.climbSpeed * $(if ($now -lt $cat.zoomUntil) { 3.5 } elseif ($s.fast) { 3 } else { 1 })) $far $dt)
             if ($far -le [math]::Max($step, 1) -or $since -gt 40) { $cat.y = $s.y; $cat.act = $null } else { $cat.y += [math]::Sign($left) * $step; Step-Paces 'climb' (-[math]::Sign($left) * $step) }
             Move-Windows
         }
@@ -601,7 +648,8 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             if (-not $s.down) {      # there. Unless the window has gone from under him.
                 $s.down = $true; $cat.up = $true; $cat.x = $s.x1; $cat.y = $s.y1; $w = $(if ($s.perch) { [Desk]::TopOf($s.perch.Window) })
                 if ($s.perch -and (-not $w -or [math]::Abs($w[1] - $s.perch.Top) -gt 40 * $Scale)) { $cat.on = [IntPtr]::Zero; $cat.win = $null; $cat.act = $null; $cat.plan.Clear(); [void]$cat.plan.Add(@{ do = 'fall' }); return $true }
-                if ($s.grab) { $cat.on = $s.perch.Window; $cat.win = $w; $cat.from = $s.perch.Left / $Scale; $cat.to = $s.perch.Right / $Scale; $cat.side = 'wall'; $cat.wall = $s.grab; $cat.x = $s.edge } else { Stand-On $s.perch }
+                if ($s.y1 - [math]::Min($s.y0, $s.high) -gt 220) { [void](Play-Sound 'thud') }
+                if ($s.grab) { $cat.on = $s.perch.Window; $cat.win = $w; $cat.from = $s.perch.Left / $Scale; $cat.to = $s.perch.Right / $Scale; $cat.side = 'wall'; $cat.wall = $s.grab; $cat.x = $s.edge } elseif (-not $s.leap) { Stand-On $s.perch }
             }
             $l = [math]::Min(1.0, ($a - $s.air) / [math]::Max(0.001, $s.land))
             if ($s.grab) { Set-Lean (-$s.grab * ($Reach + ($Mid - $Reach) * $l)) (-$Mid + ($Mid - $Reach) * $l); Set-Picture 'mount' $false $false (0.4 + 0.6 * $l) } else { Set-Picture 'jump' $false $false (0.7 + 0.3 * $l) }
@@ -609,6 +657,26 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             Move-Windows
         }
         'pose' { Set-Beat (Get-Pace $s.pose); if ($s.pose -eq 'lick' -and (-not (Get-Up) -or -not (Set-Facing $false))) { $s.at = $now; return $true }; if ($null -ne $s.left -and -not (Set-Facing $s.left)) { $s.at = $now; return $true }; Set-Picture $s.pose ([bool]$s.shut) $false $(if ($s.once) { $since / $s.s } else { -1 }); if ($s.pose -eq 'lick') { if (Test-Touch) { Stop-Plan 3; Set-Picture 'sit'; return $true } }; if ($since -ge $s.s) { $cat.act = $null; Set-Through $false } }
+        'meow' { if (-not $s.on) { if ($cat.up) { Set-Picture 'sit'; $s.at = $now; return $true }; $s.on = $true; $s.at = $now; $since = 0; $s.s = [math]::Max(0.5, (Play-Sound 'meow')) }; Set-Beat 60; Set-Picture 'sit' $false ($since -lt $s.s * 0.85); if ($since -ge $s.s + 0.2) { $cat.act = $null } }
+        'stalk' {      # low on his front paws, his back end wiggling. Move the cursor away and he lets it be.
+            if (-not (Get-Up) -or -not (Set-Facing $s.left)) { $s.at = $now; return $true }; if (-not $s.on) { $s.on = $true; [void](Play-Sound 'chirp') }
+            if ([math]::Abs($cat.mouse[0] - $s.m[0]) + [math]::Abs($cat.mouse[1] - $s.m[1]) -gt 50) { Stop-Plan 2; return $true }
+            Set-Beat 33; Set-Picture 'stalk' $false $false ([math]::Min(0.999, $since * 1000 / $Cycle.stalk)); if ($since * 1000 -ge $Cycle.stalk) { $cat.act = $null } }
+        'eat' {      # bite by bite, from the side he stands on
+            if (-not (Get-Up) -or -not (Set-Facing $s.left)) { $s.at = $now; return $true }; if (-not $cat.treat) { $cat.act = $null; return $true }
+            if (-not $s.on) { $s.on = $true; $cat.treat.is = 'eaten'; $s.next = 0.0 }; if ($since -ge $s.next) { $s.next += 1.3; [void](Play-Sound 'crunch') }
+            $n = $FishRows[0].Length + 2; $gone = [math]::Floor($n * [math]::Min(1.0, $since / $s.s)); $FishArt.Clip = New-Object System.Windows.Media.RectangleGeometry (New-Object System.Windows.Rect $(if ($s.left) { 0 } else { $gone }), 0, ($n - $gone), 40)
+            Set-Beat 33; Set-Picture 'eat'; if ($since -ge $s.s) { Remove-Treat; $cat.act = $null } }
+        'purr' { if ($cat.up) { Set-Picture 'sit'; $s.at = $now; return $true }; if ($s.pet -and ($now - $cat.petAt).TotalSeconds -lt 1.4) { $s.s = $since + 0.8 }; if ($since -ge $s.next) { $s.next = $since + [math]::Max(1.0, (Play-Sound 'purr') - 0.4) }; Set-Beat (Get-Pace 'purr'); Set-Picture 'purr'; if ($since -ge $s.s) { $cat.act = $null; $cat.until = $now.AddSeconds(6) } }
+        'sound' { [void](Play-Sound $s.sound); $cat.act = $null }
+        'stay' {      # beside your cursor. He looks at it, bats when it moves close by, and curls up when it rests for long.
+            $quiet = ($now - $cat.mouseAt).TotalSeconds; $off = $cat.mouse[0] - $cat.x
+            if ($cat.side -eq 'wall') { Set-Beat (Get-Pace 'cling'); Set-Picture 'cling' } elseif ($cat.side) { Set-Beat (Get-Pace 'hang'); Set-Picture 'hang' }
+            elseif ($quiet -gt 25 -and $Does.nap) { Set-Beat (Get-Pace 'nap'); Set-Picture 'nap' }
+            elseif (-not (Test-Touch) -and [math]::Abs($off) -gt 12 -and -not (Set-Facing ($off -lt 0))) { }
+            elseif ($quiet -lt 0.7 -and $Does.play -and -not (Test-Touch) -and (Test-Near 0.7)) { Set-Beat 33; Set-Picture 'play' }
+            else { Set-Beat ([math]::Min(100, (Get-Pace 'sit'))); Set-Picture 'sit' ($Does.blink -and ([DateTime]::UtcNow.Ticks / 10000) % ($Go.blinkEvery * 1000) -lt 200) }
+        }
         'corner' {      # batting at the corner. Brush past him fast, or knock the window, and he may slip.
             Set-Beat 33; if ($cat.flip -eq [bool]$s.right -and -not (Set-Facing (-not $s.right))) { return $true }; Set-Picture $(if ($since % 3 -lt 2.2) { 'play' } else { 'sit' })
             if (-not $s.poked -and $cat.mouseSpeed -gt 1100 -and (Test-Touch)) { $s.poked = $true; if ($Does.fall -and (Test-Luck $Go.fallChance)) { Start-Slip; return $true } }
@@ -630,13 +698,96 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
 function Test-Touch { $wide = $(if ($cat.side) { 0.5 } else { 0.42 }); [math]::Abs($cat.mouse[0] - $cat.x - $cat.lx) -lt $Body * $wide -and [math]::Abs($cat.mouse[1] - $cat.y - $cat.ly) -lt $Tall / 2 + 8 }
 function Test-Near([double]$by = 1) { [math]::Sqrt([math]::Pow($cat.mouse[0] - $cat.x - $cat.lx, 2) + [math]::Pow($cat.mouse[1] - $cat.y - $cat.ly, 2)) -lt $Go.playReach * $by }
 
+function Step-Away([datetime]$now) {      # you left: he sleeps until you are really back. A key press, or a mouse that keeps moving; one short nudge doesn't wake him.
+    $idle = [Desk]::Idle(); if ($idle -lt 0.6 -and $cat.mouse[0] -eq $cat.was[0] -and $cat.mouse[1] -eq $cat.was[1]) { $cat.keyAt = $now; $cat.typed++ } else { $cat.typed = 0 }; $cat.was = $cat.mouse      # input, and the mouse is where it was: a key
+    if (-not $cat.away) {
+        if ($Does.napAway -eq $false -or -not $Does.nap -or $Calm -or $idle -lt $Go.awayAfter -or $Go.awayAfter -le 0 -or $cat.open -or $cat.treat -or (Test-Busy)) { return }
+        $cat.away = $true; $cat.awake = 0; Stop-Plan 1; $cat.nap = $true; return
+    }
+    if ($idle -lt 0.7) { $cat.awake += 0.6 } elseif ($idle -gt 6) { $cat.awake = 0 }
+    if ($cat.awake -lt 4 -and $cat.typed -lt 2) { if (-not $cat.nap -and -not $cat.act -and -not $cat.plan.Count) { $cat.nap = $true }; return }
+    $cat.away = $false; Set-Plan @(@{ do = 'pose'; pose = 'stretch'; s = $D.pose.stretch.ms / 1000; once = $true }, @{ do = 'meow' })
+}
+function Step-Pet([datetime]$now) {      # you stroke him: the cursor goes back and forth over him, no button pressed. He shuts his eyes and purrs for as long as you go on.
+    $x = $cat.mouse[0]; $on = (Test-Touch) -and [System.Windows.Forms.Control]::MouseButtons -eq 'None'; if (-not $on) { if (($now - $cat.petAt).TotalSeconds -gt 0.8) { $cat.strokes = 0; $cat.strokeX = $x; $cat.strokeW = 0 }; return }
+    $by = $x - $cat.strokeX; if ($by * $cat.strokeW -gt 0) { $cat.strokeX = $x } elseif ([math]::Abs($by) -gt 12) { $cat.strokes++; $cat.strokeW = [math]::Sign($by); $cat.strokeX = $x; $cat.petAt = $now }
+    if (($now - $cat.petAt).TotalSeconds -gt 1.2) { $cat.strokes = 0; return }
+    if ($cat.strokes -ge 3) { $cat.playAfter = $cat.pounceAt = $now.AddSeconds(8); if ($cat.act.do -ne 'purr' -and $Built.at.purr -and -not $cat.side -and -not $cat.treat -and -not (Test-Busy)) { Set-Plan @(@{ do = 'purr'; s = 0.6; pet = $true }) } }
+}
+function Test-Pounce([datetime]$now) {      # your cursor lies still near him, on his level or a little over it, and you are not typing
+    if ($Does.pounce -eq $false -or -not $Built.at.stalk -or $Calm -or $cat.still -or $cat.nap -or $cat.side -or $now -lt $cat.pounceAt -or ($now - $cat.keyAt).TotalSeconds -lt 12) { return $false }
+    $quiet = ($now - $cat.mouseAt).TotalSeconds; $dx = [math]::Abs($cat.mouse[0] - $cat.x); $up = $cat.y - $cat.mouse[1]
+    $quiet -gt 2.5 -and $quiet -lt 25 -and $dx -gt $Body -and $dx -lt $Go.playReach * 1.6 -and $up -gt -4 -and $up -lt 190 -and $cat.mouse[0] -gt $cat.from + $Edge -and $cat.mouse[0] -lt $cat.to - $Edge
+}
+function Start-Pounce { $m = @($cat.mouse); $cat.pounceAt = (Get-Now).AddSeconds($Go.pounceEvery * (0.6 + 0.8 * $Dice.NextDouble())); $far = [math]::Abs($m[0] - $cat.x); $w = $(if ($m[0] -gt $cat.x) { 1 } else { -1 })
+    $steps = @(); if ($far -gt 170) { $steps += @{ do = 'go'; x = $m[0] - $w * 150; free = $true; pace = 1.6 * $Go.walkSpeed } }
+    Set-Plan ($steps + @(@{ do = 'stalk'; m = $m; left = $w -lt 0 }, @{ do = 'hop'; leap = $true; m = $m; w = $w }, @{ do = 'pose'; pose = 'play'; s = 1.6 })) }
+
+# ---- the treat: a fish you drag to him. Let go of it anywhere and he comes and gets it.
+$FishRows = @($D.icon.fish); if ($FishRows.Count -and $Built.at.eat) {
+    $fw = $FishRows[0].Length; $fh = $FishRows.Count; $k = 1.5 * $Size; $k = [math]::Max(1.0, [math]::Round($k * $Scale)) / $Scale
+    $fishMask = @('.' * ($fw + 2)) + @($FishRows | ForEach-Object { ".$_." }) + @('.' * ($fw + 2)); $rows = @(for ($y = 0; $y -lt $fishMask.Count; $y++) { -join $(for ($x = 0; $x -lt $fw + 2; $x++) { if ($fishMask[$y][$x] -eq '#') { if ($y -lt ($fishMask.Count - 1) / 2) { '#' } else { 'w' } } elseif (($x -and $fishMask[$y][$x - 1] -eq '#') -or ($x -le $fw -and $fishMask[$y][$x + 1] -eq '#') -or ($y -and $fishMask[$y - 1][$x] -eq '#') -or ($y -lt $fishMask.Count - 1 -and $fishMask[$y + 1][$x] -eq '#')) { 'B' } else { '.' } }) })
+    [xml]$xaml = '<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="A treat" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" SizeToContent="WidthAndHeight" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"><Button x:Name="Fish" Cursor="Hand" AutomationProperties.Name="A treat. Drag it to him"><Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template><Grid Background="#01FFFFFF" Width="44" Height="44">' + ($scaled -f ($fw + 2), $fishMask.Count, $k.ToString($inv), (New-Pixels $rows @{ B = $D.color.border; '#' = $(if ($D.color.fish) { $D.color.fish } else { '#6FB7E8' }); w = $D.color.cloud })).Replace('<Canvas Width', '<Canvas x:Name="Art" Width').Replace('VerticalAlignment="Center"', 'VerticalAlignment="Bottom"') + '</Grid></Button></Window>'
+    $fishWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml)); $FishArt = $fishWin.FindName('Art'); $FishBtn = $fishWin.FindName('Fish'); $FishHwnd = (New-Object System.Windows.Interop.WindowInteropHelper $fishWin).EnsureHandle(); [Desk]::SetKind($FishHwnd, 0x08000080)
+    $FishBtn.Add_PreviewMouseLeftButtonDown({ if ($cat.treat -and $cat.treat.is -ne 'eaten') { $cat.treat.is = 'held'; $cat.treat.at = Get-Now; $cat.treat.v = 0.0; Set-Cloud $false; if (-not (Test-Busy)) { Stop-Plan 4 } } })
+    $FishBtn.Add_PreviewMouseMove({ param($s, $e) if ($e.LeftButton -eq 'Pressed' -and $cat.treat -and $cat.treat.is -eq 'held') { $p = [System.Windows.Forms.Cursor]::Position; Move-Fish ($p.X / $Scale) ($p.Y / $Scale + 14) } })
+    $dropFish = { if ($cat.treat -and $cat.treat.is -eq 'held') { $cat.treat.is = 'falls'; $cat.treat.v = 0.0; $cat.treat.at = Get-Now } }; $FishBtn.Add_PreviewMouseLeftButtonUp($dropFish); $FishBtn.Add_LostMouseCapture($dropFish)
+}
+$HasTreat = $null -ne $fishWin
+function Move-Fish([double]$x, [double]$y) { $r = Get-RoomAt $x $y; $f = $cat.treat; $f.x = [math]::Max($r.Left + 22, [math]::Min($r.Right - 22, $x)); $f.y = [math]::Max($r.Top + 44, [math]::Min($r.Bottom, $y)); [Desk]::Move($FishHwnd, [math]::Round(($f.x - [math]::Max(44.0, $fishWin.ActualWidth) / 2) * $Scale), [math]::Round(($f.y - 44) * $Scale)) }      # y: its underside. Windows makes every window at least 136 wide, and the fish hangs in the middle of it
+function New-Treat {
+    if (-not $HasTreat -or $cat.mood -ne 'idle' -or $cat.treat) { return }; $cat.away = $false; $cat.follow = $false
+    $x = $cat.x + $cat.lx; $r = Get-RoomAt $x ($cat.y + $cat.ly); $w = $(if ($x + 150 -gt $r.Right) { -1 } else { 1 }); $cat.treat = @{ is = 'new'; at = Get-Now; ask = [datetime]::MinValue; v = 0.0; tries = 0; eaten = 0 }; $FishArt.Clip = $null
+    if (-not (Test-Busy)) { Stop-Plan 60 }; Move-Fish ($x + $w * 95) ($cat.y + $cat.ly - 20); $fishWin.Show(); Move-Fish $cat.treat.x $cat.treat.y; Set-Cloud $true
+}
+function Remove-Treat { if ($cat.treat) { $cat.treat = $null; $fishWin.Hide() } }
+function Get-Ledge([double]$x, [double]$y) {      # what lies under this place: a window's top edge, or the floor
+    $r = Get-RoomAt $x $y; $p = Get-Perches | Where-Object { $t = $_.Top / $Scale; $t -ge $y - 6 -and $t -lt $r.Bottom - 30 -and $x -gt $_.Left / $Scale + 4 -and $x -lt $_.Right / $Scale - 4 } | Sort-Object Top | Select-Object -First 1
+    @{ perch = $p; room = $r; y = $(if ($p) { $p.Top / $Scale } else { $r.Bottom }) }
+}
+function Step-Treat([datetime]$now, [double]$dt) {      # $true while he sits and looks at it. Otherwise he is on his way, or eating.
+    $f = $cat.treat; $since = ($now - $f.at).TotalSeconds
+    switch ($f.is) {
+        'new' { if ($since -gt 8) { $f.is = 'falls'; $f.v = 0.0; $f.at = $now } }      # you didn't take it: he gets it himself
+        'falls' {
+            $l = Get-Ledge $f.x $f.y; if ([math]::Abs($f.x - $cat.x) -lt $Body * 0.8 -and $f.y -gt $cat.y - $Tall * 1.2 -and $f.y -le $cat.y + 24 -and -not $cat.side) { $l = @{ perch = $(if ($cat.win) { [pscustomobject]@{ Window = $cat.on; Left = $cat.from * $Scale; Right = $cat.to * $Scale; Top = $cat.y * $Scale } }); room = Get-Area; y = $cat.y }; $f.given = $true }      # on him: it lands at his feet
+            $f.v += $Pull * $dt; $y = $f.y + $f.v * $dt; if ($y -ge $l.y -or $Calm) { $f.is = 'lies'; $f.at = $now; $f.ledge = $l; $f.tries = 0; Move-Fish $f.x $l.y; if ($cat.open) { Set-Cloud $false }; if (-not (Test-Busy)) { Stop-Plan 60 } } else { Move-Fish $f.x $y }; Set-Beat 16
+        }
+        'lies' {
+            $p = $f.ledge.perch; if ($p) { $w = [Desk]::TopOf($p.Window); if (-not $w -or [math]::Abs($w[1] - $p.Top) -gt 2 -or $f.x -lt $w[0] / $Scale -or $f.x -gt $w[2] / $Scale) { $f.is = 'falls'; $f.at = $now; $f.v = 0.0; if (-not (Test-Busy)) { Stop-Plan 60 }; return $false } }      # its window moved or closed
+            if ($since -gt 45) { Remove-Treat; Stop-Plan 4; Start-Meow; return $false }      # he can't get there
+            if ($cat.act -or $cat.plan.Count) { return $false }
+            $here = -not $cat.side -and [math]::Abs($cat.y - $f.y) -lt 3 -and $(if ($p) { $cat.on -eq $p.Window } else { $cat.on -eq [IntPtr]::Zero })
+            if ($here) {      # he walks up until it lies under his mouth, then eats
+                $w = $(if ($cat.x -gt $f.x) { -1 } else { 1 }); $reach = $Built.bite * $Size; $x = $f.x - $w * $reach; if ($x -lt $cat.from + $Edge * 0.6 -or $x -gt $cat.to - $Edge * 0.6) { $w = -$w; $x = [math]::Max($cat.from + $Edge * 0.6, [math]::Min($cat.to - $Edge * 0.6, $f.x - $w * $reach)) }
+                Set-Plan @(@{ do = 'go'; x = $x; free = $true; run = [math]::Abs($x - $cat.x) -gt 240; pace = 2 * $Go.walkSpeed }, @{ do = 'eat'; left = $w -lt 0; s = 2.6 }, @{ do = 'purr'; s = 5 }); return $false
+            }
+            if (++$f.tries -gt 6) { $f.at = $now.AddSeconds(-60); return $false }
+            Set-Route @{ kind = $(if ($p) { 'top' } else { 'floor' }); key = $(if ($p) { "top $($p.Window) $([int]($p.Left / 40))" } else { "floor $($f.ledge.room.Id)" }); x = [math]::Max($(if ($p) { $p.Left / $Scale } else { $f.ledge.room.Left }) + $Edge, [math]::Min($(if ($p) { $p.Right / $Scale } else { $f.ledge.room.Right }) - $Edge, $f.x)); y = $f.y; perch = $p; room = $f.ledge.room; far = 0 }
+            if ($cat.plan.Count) { $cat.plan.RemoveAt($cat.plan.Count - 1) }      # without the waiting at the end
+            return $false
+        }
+        'held' { }      # in your hand: it goes where you go, and he watches it
+        default { if ($cat.act.do -ne 'eat') { Remove-Treat }; return $false }
+    }
+    if ($f.is -eq 'lies' -or $cat.act -or $cat.plan.Count) { return $false }; if ($cat.side) { [void]$cat.plan.Add(@{ do = 'let' }); return $false }
+    if ($f.is -ne 'falls') { Set-Beat 33 }; $off = $f.x - $cat.x; if ([math]::Abs($off) -gt 14 -and -not (Set-Facing ($off -lt 0))) { return $true }
+    Set-Picture 'sit' $false ($f.is -eq 'held' -and $since % 2.4 -lt 0.4); if ($f.is -eq 'held' -and $now -ge $f.ask) { $f.ask = $now.AddSeconds(4); [void](Play-Sound 'meow') }; $true      # he asks for it
+}
 function Step-Cat {
     $now = Get-Now; $dt = [math]::Min(0.05, [math]::Max(0.001, ($now - $cat.last).TotalSeconds)); $gap = ($now - $cat.last).TotalSeconds; $cat.last = $now
     if ($cat.closeAt -and $now -ge $cat.closeAt) { if ($cloud.IsMouseOver) { $cat.closeAt = $now.AddSeconds(3) } else { Set-Cloud $false } }
     $slow = $now -ge $cat.lookAt; if ($slow) { $cat.lookAt = $now.AddMilliseconds(600); Update-Rooms; $full = (Get-Area).Full; if ($full -and -not $cat.drag) { $to = Get-Others | Select-Object -First 1; if ($to) { Move-To $to; if ($cat.mood -eq 'idle') { Set-Plan @(@{ do = 'go'; by = 160 }) }; $full = $false } }; if ($full -ne $cat.covered) { $cat.covered = $full; Show-Cat } }      # a film on his screen: over to another one, or away
     if (-not $catWin.IsVisible) { Set-Beat 250; return }
-    if ($cat.drag) { Set-Beat 33; $cat.up = $true; Set-Picture 'fall'; return }
+    if ($cat.drag) {      # you hold him by the scruff: he swings behind your hand like a pendulum
+        Set-Beat 16; $cat.up = $true; if ($cat.grip -lt 1) { $cat.grip = [math]::Min(1.0, $cat.grip + $dt / 0.12); Move-Held }
+        $pull = ($cat.x - $cat.heldX) / $dt; $cat.heldX = $cat.x; $cat.spin += (-60 * $cat.swing - 5 * $cat.spin - 0.09 * ($pull - $cat.pull)) * $dt; $cat.pull = $pull; $cat.swing = [math]::Max(-1.0, [math]::Min(1.0, $cat.swing + $cat.spin * $dt))
+        if ($HasHeld) { Set-Picture (Get-Seat 'held') $false $false (0.5 + 0.499 * $(if ($cat.flip) { -$cat.swing } else { $cat.swing })) } else { Set-Picture 'fall' }; return
+    }
     $m = Get-Mouse; $moved = [math]::Sqrt([math]::Pow($m[0] - $cat.mouse[0], 2) + [math]::Pow($m[1] - $cat.mouse[1], 2)); $cat.mouse = $m; $cat.mouseSpeed = $moved / [math]::Max(0.01, $gap); if ($moved -gt 2) { $cat.mouseAt = $now }
+    if ($EyeSheets.Count -eq 2 -and $Does.pupils -ne $false) {      # something fast: his pupils open, and close again a moment after it stops
+        if ($cat.mouseSpeed -gt $Go.pupilSpeed -and $moved -gt 20) { $cat.wideUntil = $now.AddSeconds(1.2) }; $cat.wide = [math]::Max(0, [math]::Min(2, $cat.wide + $(if ($now -lt $cat.wideUntil) { 1 } else { -1 })))
+    }
     $air = $cat.act -and $cat.act.do -in 'hop', 'fall', 'let'
     if (-not $air -and $cat.side -eq 'wall' -and $cat.win) {      # on the side of a window: he goes where it goes, and may lose his grip
         $w = [Desk]::TopOf($cat.on); $was = $cat.win; $e = $(if ($cat.wall -gt 0) { 0 } else { 2 })
@@ -659,18 +810,25 @@ function Step-Cat {
             }
         } elseif ($cat.y -ne (Get-Area).Bottom -and -not $cat.act -and -not $cat.plan.Count) { if ($cat.y -lt (Get-Area).Bottom - 8) { [void]$cat.plan.Add(@{ do = 'fall' }) } else { Stand-On $null } }      # the taskbar moved
     }
-    if ($cat.side -and -not (Test-Busy) -and (($cat.act -or $cat.plan.Count) -and -not $cat.win -and $moved -gt 0 -and (Test-Touch))) { Stop-Plan }      # you came to the edge of the screen he is on: out of your way
-    if ($cat.side -and -not $cat.act -and -not $cat.plan.Count) { [void]$cat.plan.Add(@{ do = 'let' }) }      # nothing keeps him up there: a call, a tap or a change of plan brings him down
+    if ($cat.side -and -not $cat.treat -and -not ($cat.follow -and $cat.mood -eq 'idle') -and -not (Test-Busy) -and (($cat.act -or $cat.plan.Count) -and -not $cat.win -and $moved -gt 0 -and (Test-Touch))) { Stop-Plan }      # you came to the edge of the screen he is on: out of your way
+    if ($cat.side -and -not $cat.act -and -not $cat.plan.Count -and -not ($cat.follow -and $cat.mood -eq 'idle' -and -not $cat.open)) { [void]$cat.plan.Add(@{ do = 'let' }) }      # nothing keeps him up there: a call, a tap or a change of plan brings him down
     if ($cat.busy -and -not $cat.act -and -not $cat.plan.Count -and $now -ge $cat.zoomUntil) { $cat.busy = $false; Set-Through $false; $rest = $now.AddSeconds($Go.restMin * (0.4 + 0.6 * $Dice.NextDouble())); if (-not $cat.tired -and $cat.until -lt $rest) { $cat.until = $rest } }      # done: a moment's rest
     $blink = $Does.blink -and -not $Calm -and ([DateTime]::UtcNow.Ticks / 10000) % ($Go.blinkEvery * 1000) -lt 200
     if ($cat.mood -ne 'idle') {
         if ($cat.act -or $cat.plan.Count) { if (Step-Act $now $dt) { return } }
-        Set-Beat (Get-Pace 'sit'); if (-not (Set-Facing $false)) { return }; Set-Picture 'sit' $blink ([bool]$cat.mouth); return
+        Set-Beat (Get-Pace 'sit'); if (-not (Set-Facing $false)) { return }; if (Step-Gear $dt) { return }; Set-Picture (Get-Seat 'sit') $blink ([bool]$cat.mouth); return
     }
+    if ($cat.gear -gt 0) { if ($cat.side -or $cat.act.do -in 'hop', 'fall', 'let') { $cat.gear = $cat.mic = 0.0 } elseif (Step-Gear $dt) { return } }      # the call is over: headphones off first
+    if ($slow) { Step-Away $now }; if ($cat.away -and $cat.nap -and -not $cat.act -and -not $cat.plan.Count) { Set-Beat (Get-Pace 'nap'); Set-Picture 'nap'; return }
+    if ($cat.treat -and (Step-Treat $now $dt)) { return }
+    Step-Pet $now
+    if ($cat.follow -and -not $cat.treat) { Step-Follow $now }
     if ($cat.act -or $cat.plan.Count -or $now -lt $cat.zoomUntil) { if (Step-Act $now $dt) { return } }
     Set-Beat (Get-Pace 'sit')
     if ($cat.open) { Set-Picture 'sit' $blink; return }
+    if ($cat.follow) { Set-Beat 100; Set-Picture 'sit' $blink; return }
     if ($Does.play -and -not $Calm -and -not $cat.still -and $now -ge $cat.playAfter -and $moved -gt 6 -and (Test-Near) -and -not (Test-Touch)) { Set-Plan @(@{ do = 'play' }); return }
+    if (Test-Pounce $now) { Start-Pounce; return }
     if ($now -ge $cat.until -and -not $cat.nap -and (Test-Touch)) { $cat.until = $now.AddSeconds(1.5) }      # never off just as you go to tap him
     if ($now -ge $cat.until) { Choose-Next }
     if ($cat.act -or $cat.plan.Count) { return }
@@ -682,25 +840,90 @@ function Set-Voice([double]$level) {      # how loud Claude is now -> his mouth.
     $talking = $cat.mood -in 'live', 'muted' -and ($now - $cat.heardAt).TotalMilliseconds -lt 900
     if ($talking -ne $cat.talking) { $cat.talking = $talking; Update-Cloud }
 }
-$beat = New-Object System.Windows.Threading.DispatcherTimer; $beat.Interval = [TimeSpan]::FromMilliseconds(100)
+$beat = New-Object System.Windows.Threading.DispatcherTimer ([System.Windows.Threading.DispatcherPriority]'Input'); $beat.Interval = [TimeSpan]::FromMilliseconds(100)
 $script:quick = $false; $script:shown = [TimeSpan]::Zero      # while he moves, one step for each picture the screen shows
 $onFrame = [EventHandler]{ param($q, $e) try { $t = ([System.Windows.Media.RenderingEventArgs]$e).RenderingTime; if ($t -ne $script:shown) { $script:shown = $t; Step-Cat } } catch { Write-Log "cat error: $($_.Exception.Message) line $($_.InvocationInfo.ScriptLineNumber)" } }
 $beat.Add_Tick({ if ($script:quick) { return }; try { Step-Cat } catch { Write-Log "cat error: $($_.Exception.Message) line $($_.InvocationInfo.ScriptLineNumber)" } })
 
 # A tap opens or folds the cloud. A drag picks him up; he lands on whatever is under him when you let go.
-$ui.Cat.Add_PreviewMouseLeftButtonDown({ $p = [System.Windows.Forms.Cursor]::Position; $cat.press = @{ x = $p.X; y = $p.Y; cx = $cat.x; cy = $cat.y }; $cat.dragged = $false })
+$ui.Cat.Add_PreviewMouseLeftButtonDown({ param($s, $e) $cat.away = $false; $cat.twice = $e.ClickCount -eq 2; $p = [System.Windows.Forms.Cursor]::Position; $cat.press = @{ x = $p.X; y = $p.Y; cx = $cat.x; cy = $cat.y }; $cat.dragged = $false })
 $ui.Cat.Add_PreviewMouseMove({ param($s, $e)
     if ($e.LeftButton -ne 'Pressed' -or -not $cat.press) { return }
     $p = [System.Windows.Forms.Cursor]::Position; $dx = $p.X - $cat.press.x; $dy = $p.Y - $cat.press.y
     if (-not $cat.drag -and [math]::Abs($dx) + [math]::Abs($dy) -lt 7) { return }
-    if (-not $cat.drag) { $cat.plan.Clear(); $cat.act = $null; Stop-Plan; Set-Feet; $cat.press = @{ x = $p.X; y = $p.Y; cx = $cat.x; cy = $cat.y }; $dx = $dy = 0; $cat.drag = $true; $cat.dragged = $true }; $area = Get-RoomAt ($p.X / $Scale) ($p.Y / $Scale)      # whichever screen you take him to
-    $cat.x = [math]::Max($area.Left + $Edge, [math]::Min($area.Right - $Edge, $cat.press.cx + $dx / $Scale)); $cat.y = [math]::Max($area.Top + $Tall, [math]::Min($area.Bottom, $cat.press.cy + $dy / $Scale)); Move-Windows })
-$letGo = { $cat.press = $null; if ($cat.drag) { $cat.drag = $null; $cat.on = [IntPtr]::Zero; $cat.win = $null; Set-Plan @(@{ do = 'fall' }); $cat.playAfter = (Get-Now).AddSeconds(5) } }
+    if (-not $cat.drag) { $cat.plan.Clear(); $cat.act = $null; Stop-Plan; Set-Feet; $cat.turnAt = $null; $cat.riseAt = $null; $cat.from0 = @($cat.x, ($cat.y - $Neck)); $cat.y -= $Neck; $cat.grip = 0.0; $cat.swing = $cat.spin = $cat.pull = 0.0; $cat.heldX = $cat.x; $cat.drag = $true; $cat.dragged = $true; [void](Play-Sound 'meow'); if ($cat.mood -eq 'idle') { Set-Cloud $false } }
+    $cat.hand = @(($p.X / $Scale), ($p.Y / $Scale)); Move-Held })
+function Move-Held {      # by the scruff of his neck, wherever your hand goes. On the first moment he slides from where you touched him to where you hold him.
+    $area = Get-RoomAt $cat.hand[0] $cat.hand[1]; $x = [math]::Max($area.Left + $Edge, [math]::Min($area.Right - $Edge, $cat.hand[0])); $y = [math]::Max($area.Top + 8, [math]::Min($area.Bottom - $Scruff, $cat.hand[1])); $g = $cat.grip
+    $cat.x = $cat.from0[0] + ($x - $cat.from0[0]) * $g; $cat.y = $cat.from0[1] + ($y - $cat.from0[1]) * $g; if ($HasHeld) { Set-Lean 0 $HeldMid } else { Set-Lean 0 ($Scruff - $Mid) }; Move-Windows
+}
+$letGo = { $cat.press = $null; if ($cat.drag) {      # down he goes. From high up he lands, looks shocked, and washes as if nothing happened.
+    $cat.drag = $null; $cat.y += $Neck; Set-Lean 0 (-$Mid); $cat.on = [IntPtr]::Zero; $cat.win = $null; $to = Get-Below; $land = $(if ($to) { $to.Top / $Scale } else { (Get-Area).Bottom }); $cat.y = [math]::Min($cat.y + $Scruff - $Neck, $land); $far = $land - $cat.y
+    Set-Plan $(if ($far -gt 420 -and $Does.scare) { @{ do = 'fall' }, @{ do = 'pose'; pose = 'scare'; s = 0.7 }, @{ do = 'pose'; pose = 'wash'; s = 2 * $D.pose.wash.ms / 1000 } } else { , @{ do = 'fall' } }); $cat.playAfter = (Get-Now).AddSeconds(5) } }
 $ui.Cat.Add_PreviewMouseLeftButtonUp($letGo); $ui.Cat.Add_LostMouseCapture($letGo)
 $ui.Cat.Add_Click({ if ($cat.dragged) { $cat.dragged = $false; return }
+    if ($cat.twice -and $cat.mood -eq 'idle' -and -not $Calm) { $cat.twice = $false; Set-Follow (-not $cat.follow); return }      # twice: follow me, or stop
     $slip = $cat.corner -and $Does.fall -and (Test-Luck $Go.fallChance); if ($slip) { Start-Slip } elseif (-not (Test-Busy)) { Stop-Plan 8 }      # at a corner a tap can knock him off; the cloud opens all the same
-    $cat.playAfter = (Get-Now).AddSeconds($Go.playPause); Set-Cloud (-not $cat.open) $(if (-not $cat.open -and $cat.mood -eq 'idle') { $Go.closeAfter } else { 0 }) })
-function Set-Still([bool]$still) { $cat.still = $still; Stop-Plan $(if ($still) { 30 } else { 2 }) }
+    $cat.playAfter = (Get-Now).AddSeconds($Go.playPause); Set-Cloud (-not $cat.open) $(if (-not $cat.open -and $cat.mood -eq 'idle') { $Go.closeAfter } else { 0 }); if ($cat.open -and $cat.mood -eq 'idle' -and -not $slip) { Start-Meow } })
+# ---- following your cursor: he goes to whatever he can stand or hang on that is nearest to it, and waits beside it.
+function Set-Follow([bool]$on) {
+    if ($on -and $Calm) { return }; $cat.follow = $on; $cat.aim = $null; if ($on) { $cat.still = $false; $cat.tour = $null }
+    if (-not (Test-Busy)) { Stop-Plan 4 }; if ($cat.mood -eq 'idle') { if ($on) { Set-Cloud $true; $cat.closeAt = (Get-Now).AddSeconds(1.4) } else { Set-Cloud $false } }
+}
+function Get-Spots($m) {      # every place he could be, with how far your cursor is from it. Near a wall or the ceiling only when you are close to it.
+    $gap = 0.85 * $Body; $room = Get-RoomAt $m[0] $m[1]; $side = $(if ($cat.x + $cat.lx -lt $m[0]) { -1 } else { 1 })
+    $spot = { param($kind, $id, $l, $t, $y, $p) $x = $m[0] + $side * $gap; if ($x -lt $l + $Edge -or $x -gt $t - $Edge) { $x = $m[0] - $side * $gap }; $x = [math]::Max($l + $Edge, [math]::Min($t - $Edge, $x)); $dy = $m[1] - ($y - $Mid); $dx = [math]::Max(0.0, [math]::Max($l - $m[0], $m[0] - $t)); @{ kind = $kind; key = "$kind $id"; x = $x; y = $y; perch = $p; room = $room; far = [math]::Sqrt($dx * $dx + $dy * $dy) } }
+    if (-not $room.Full) { & $spot 'floor' $room.Id $room.Left $room.Right $room.Bottom $null }
+    foreach ($p in @(Get-Perches)) { $top = $p.Top / $Scale; $q = Get-RoomAt (($p.Left + $p.Right) / 2 / $Scale) $top; if ($q.Full) { continue }
+        & $spot 'top' "$($p.Window) $([int]($p.Left / 40))" ($p.Left / $Scale) ($p.Right / $Scale) $top $p
+        if ($Does.walls -and $m[1] -gt $top + $Reach) { foreach ($w in @(Get-Sides $p)) { $x = $w.x - $w.wall * $Mid; $y = [math]::Max($w.top + $Reach, [math]::Min($w.low, $m[1])); @{ kind = 'side'; key = "side $($p.Window) $($w.wall)"; x = $w.x; y = $y; wall = $w.wall; perch = $p; top = $w.top; low = $w.low; room = $room; far = [math]::Sqrt([math]::Pow($m[0] - $x, 2) + [math]::Pow($m[1] - $y, 2)) } } }
+    }
+    if ($room.Full -or -not $Does.walls) { return }
+    foreach ($w in @(Get-Walls $room)) { $x = $(if ($w -gt 0) { $room.Right } else { $room.Left }); $y = [math]::Max($room.Top + $Reach, [math]::Min($room.Bottom - $Reach, $m[1])); $far = [math]::Abs($m[0] - $x); if ($far -lt 160) { @{ kind = 'wall'; key = "wall $($room.Id) $w"; x = $x; y = $(if ($far -lt $Tall) { [math]::Min($room.Bottom - $Reach, $y + $gap) } else { $y }); wall = $w; room = $room; far = $far } } }
+    if ($Does.ceiling -and $m[1] - $room.Top -lt 110 -and (Get-Open $room) -notcontains -2 -and @(Get-Walls $room).Count) { $s = & $spot 'top' 'ceiling' $room.Left $room.Right $room.Top $null; $s.kind = 'ceiling'; $s.key = "ceiling $($room.Id)"; $s.far = $m[1] - $room.Top; $s }
+}
+function Get-Place {      # where he is now, in the same words
+    if ($cat.side -eq 'top') { "ceiling $((Get-Area).Id)" } elseif ($cat.side) { if ($cat.win) { "side $($cat.on) $($cat.wall)" } else { "wall $((Get-Area).Id) $($cat.wall)" } } elseif ($cat.win) { "top $($cat.on)" } else { "floor $((Get-Area).Id)" } }
+function Test-Place($to) { $here = Get-Place; $to.key -eq $here -or ($here -like 'top *' -and $to.key.StartsWith("$here ") -and $cat.x -ge $to.perch.Left / $Scale - 2 -and $cat.x -le $to.perch.Right / $Scale + 2) }
+function Set-Route($to) {      # the steps from here to there. The last one goes on and on, until you move again.
+    $at = Get-Place; $v = $(if ($cat.act -and $cat.act.do -in 'go', 'climb') { $cat.act.v } else { 0.0 }); $far = [math]::Abs($to.x - $cat.x); $dash = { param($x) @{ do = 'go'; x = $x; free = $true; run = $true; v = $v } }; $steps = @()
+    if (Test-Place $to) { $steps = $(if ($to.kind -in 'side', 'wall') { , @{ do = 'climb'; y = $to.y; v = $v; fast = $true } } elseif ($far -lt 260) { , @{ do = 'go'; x = $to.x; free = $true; pace = 4 * $Go.walkSpeed; v = $v } } else { , (& $dash $to.x) }) }
+    elseif ($to.kind -eq 'side' -and $at -eq "top $($to.perch.Window)") { $steps = (& $dash ($to.x + $to.wall * $Reach)), @{ do = 'bend'; pose = 'pull'; back = $true; x = $to.x; y = $to.top; wall = $to.wall }, @{ do = 'climb'; y = $to.y; fast = $true } }
+    elseif ($to.kind -eq 'top' -and $at -like "side $($to.perch.Window) *") { $steps = @{ do = 'climb'; y = $cat.win[1] / $Scale + $Reach; fast = $true }, @{ do = 'bend'; pose = 'pull'; x = $cat.x; y = $cat.win[1] / $Scale; wall = $cat.wall }, (& $dash $to.x) }
+    elseif ($to.kind -eq 'ceiling' -and $at -like 'wall *' -and $cat.side) { $steps = @{ do = 'climb'; y = $to.room.Top + $Reach; fast = $true }, @{ do = 'bend'; pose = 'over'; x = $cat.x; y = $to.room.Top; wall = $cat.wall; through = $true }, (& $dash $to.x) }
+    elseif ($cat.side) { $steps = , @{ do = 'let' }; $cat.aim = $null }      # down first, then on from there
+    else {
+        $away = (Get-Area).Id -ne $to.room.Id
+        switch ($to.kind) {
+            'top' { $steps = (New-Hop $to.perch), (& $dash $to.x) }
+            'side' { $steps = @(if ($away) { Get-Way $to.room $true } elseif ($cat.win) { New-Hop $null }) + (& $dash ($to.x - $to.wall * ($Reach + 40 * $Size))) + @{ do = 'hop'; perch = $to.perch; grab = $to.wall; x1 = $to.x; y1 = [math]::Max($to.top + $Reach + 10, [math]::Min($to.low, (Get-Area).Bottom - 4 * $Reach)) } + @{ do = 'climb'; y = $to.y; fast = $true } }
+            'floor' { $steps = $(if ($away) { @(Get-Way $to.room $true) + (& $dash $to.x) } else { (New-Hop $null), (& $dash $to.x) }) }
+            default {      # up the wall of the screen, and along the ceiling
+                if ($away) { $steps = @(Get-Way $to.room $true) } else {
+                    $walls = @(Get-Walls $to.room); $w = $(if ($to.wall) { $to.wall } elseif ($walls.Count -eq 1) { $walls[0] } elseif ($cat.mouse[0] -gt ($to.room.Left + $to.room.Right) / 2) { 1 } else { -1 }); $x = $(if ($w -gt 0) { $to.room.Right } else { $to.room.Left })
+                    $steps = @(if ($cat.win) { New-Hop $null }) + (& $dash ($x - $w * $Reach)) + @{ do = 'bend'; pose = 'mount'; x = $x; y = $to.room.Bottom; wall = $w; through = $true } + @{ do = 'climb'; y = $(if ($to.wall) { $to.y } else { $to.room.Top + $Reach }); fast = $true }
+                    if (-not $to.wall) { $steps = @($steps) + @{ do = 'bend'; pose = 'over'; x = $x; y = $to.room.Top; wall = $w; through = $true } + (& $dash $to.x) }
+                }
+            }
+        }
+    }
+    $cat.plan.Clear(); $cat.act = $null; foreach ($s in @($steps)) { [void]$cat.plan.Add($s) }; [void]$cat.plan.Add(@{ do = 'stay' })
+}
+function Step-Follow([datetime]$now) {      # five times a second: is another place nearer to your cursor, or has it moved along this one?
+    if ((Test-Busy) -or ($cat.act -and $cat.act.do -eq 'pose') -or ($cat.plan.Count -and $cat.plan[0].do -in 'pose', 'fall', 'let') -or $now -lt $cat.aimAt -or $cat.open) { return }; $cat.aimAt = $now.AddMilliseconds(200); $m = $cat.mouse
+    if ($cat.act -and $cat.aim -and $cat.aim.m[0] -eq $m[0] -and $cat.aim.m[1] -eq $m[1] -and ($now - $cat.aim.at).TotalSeconds -lt 2) { return }
+    $all = @(Get-Spots $m); if (-not $all.Count) { return }
+    $best = $all | Sort-Object { $_.far } | Select-Object -First 1; $keep = $(if ($cat.aim) { $cat.aim.key }); $same = $all | Where-Object { $(if ($keep) { $_.key -eq $keep } else { Test-Place $_ }) } | Select-Object -First 1
+    if ($same -and $best.far -gt $same.far - 60) { $best = $same }      # a little nearer is no reason to jump
+    elseif ($cat.mouseSpeed -gt 1500 -and $cat.act) { return }      # you are still on your way somewhere
+    $old = $cat.aim; $best.m = $m; $best.at = $now; $here = Test-Place $best
+    $gone = $(if ($best.kind -in 'side', 'wall') { [math]::Abs($cat.y - $best.y) -gt 14 } else { [math]::Abs($cat.mouse[0] - $cat.x) -gt 1.5 * $Body -or ($cat.side -and (Test-Touch)) })
+    $cat.aim = $best; if ($here -and $cat.act -and $cat.act.do -eq 'stay' -and -not $gone) { return }
+    if ($old -and $old.key -eq $best.key -and -not $here -and ($cat.act -or $cat.plan.Count)) {      # still going there: only the end of the way has moved
+        $q = @(@($cat.act) + @($cat.plan) | Where-Object { $_ -and $_.do -in 'go', 'climb' }) | Select-Object -Last 1; if ($q) { if ($q.do -eq 'go' -and $best.kind -notin 'side', 'wall') { $q.x = $best.x } elseif ($q.do -eq 'climb' -and $best.kind -in 'side', 'wall') { $q.y = $best.y } }; return }
+    Set-Route $best
+}
+function Set-Still([bool]$still) { $cat.still = $still; if ($still) { $cat.follow = $false }; Stop-Plan $(if ($still) { 30 } else { 2 }) }
 
 if ($Demo -or $Snapshot) {
     if ($Snapshot) { New-Item -ItemType Directory -Force $Snapshot | Out-Null }
@@ -711,7 +934,7 @@ if ($Demo -or $Snapshot) {
         $v = New-Object System.Windows.Media.DrawingVisual; [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($v, 'NearestNeighbor'); $c = $v.RenderOpen()
         $c.DrawRectangle((New-Object System.Windows.Media.BrushConverter).ConvertFromString($back), $null, (New-Object System.Windows.Rect 0, 0, ($r - $l + 24), ($b - $t + 24)))
         $c.DrawImage($ui.Picture.Source, (New-Object System.Windows.Rect ($il - $l + 12), ($it - $t + 12), $CatW, $CatH))
-        if ($cloud.IsVisible) { $c.DrawRectangle((New-Object System.Windows.Media.VisualBrush $cloud.Content -Property @{ Stretch = 'None'; AlignmentX = 'Left'; AlignmentY = 'Top' }), $null, (New-Object System.Windows.Rect ($cloud.Left - $l + 18), ($cloud.Top - $t + 18), ($cloud.ActualWidth), ($cloud.ActualHeight))) }
+        if ($cloud.IsVisible) { $q = [System.Windows.Media.VisualTreeHelper]::GetDescendantBounds($cloud.Content); $c.DrawRectangle((New-Object System.Windows.Media.VisualBrush $cloud.Content -Property @{ Stretch = 'None'; AlignmentX = 'Left'; AlignmentY = 'Top' }), $null, (New-Object System.Windows.Rect ($cloud.Left - $l + 18 + $q.X), ($cloud.Top - $t + 18 + $q.Y), $q.Width, $q.Height)) }
         $c.Close()
         $bmp = New-Object System.Windows.Media.Imaging.RenderTargetBitmap ([int](($r - $l + 24) * 2)), ([int](($b - $t + 24) * 2)), 192, 192, ([System.Windows.Media.PixelFormats]::Pbgra32); $bmp.Render($v)
         $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder; $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bmp))
@@ -724,10 +947,10 @@ if ($Demo -or $Snapshot) {
     $script:steps += @(
         @(5300, { Stop-Plan 600; $cat.up = $false; Set-Cloud $true }), @(5800, { Save-Shot 'c-tapped' }), @(6000, { Set-Mood 'starting' }), @(6400, { Save-Shot 'd-starting' }), @(6700, { Set-Mood 'live' }), @(7200, { Save-Shot 'e-listening' '#1E1E1E' }),
         @(7400, { $script:pretend = $true; Set-Words $say }), @(8200, { Save-Shot 'f-talking' }), @(8700, { Set-Mood 'muted' }), @(9200, { Save-Shot 'g-muted-talking' }), @(9400, { $script:pretend = $false; Set-Cloud $false }), @(10500, { Save-Shot 'h-folded-muted' }),
-        @(10700, { Set-Mood 'failed' }), @(11200, { Save-Shot 'i-failed' }), @(11400, { Set-Cloud $false }), @(11700, { if ($cat.mood -ne 'idle') { throw 'stuck after a failed call' }; 'every state played, back to normal after a failed call' }),
-        @(11800, { $cat.news = @{ id = 'codex'; name = 'Codex'; state = 'agentAsk'; app = 1 }; Set-Cloud $true }), @(12200, { Save-Shot 'j-agent-asks' }), @(12300, { $cat.news = @{ id = 'claude'; name = 'Claude'; state = 'agentDone'; app = 1 }; Set-Cloud $true }), @(12700, { Save-Shot 'k-agent-done' }),
-        @(12800, { Set-Cloud $false; $script:doing = @{ codex = @{ what = 'work'; at = [DateTime]::UtcNow }; cursor = @{ what = 'work'; at = [DateTime]::UtcNow } }; Set-Cloud $true }), @(13200, { Save-Shot 'l-agents-work' }),
-        @(13500, { $t.Stop(); $beat.Stop(); [System.Windows.Threading.Dispatcher]::ExitAllFrames() }))
+        @(10700, { Set-Mood 'failed' }), @(12100, { Save-Shot 'i-failed' }), @(12300, { Set-Cloud $false }), @(12600, { if ($cat.mood -ne 'idle') { throw 'stuck after a failed call' }; 'every state played, back to normal after a failed call' }),
+        @(12700, { $cat.news = @{ id = 'codex'; name = 'Codex'; state = 'agentAsk'; app = 1 }; Set-Cloud $true }), @(13100, { Save-Shot 'j-agent-asks' }), @(13200, { $cat.news = @{ id = 'claude'; name = 'Claude'; state = 'agentDone'; app = 1 }; Set-Cloud $true }), @(13600, { Save-Shot 'k-agent-done' }),
+        @(13700, { Set-Cloud $false; $script:doing = @{ codex = @{ what = 'work'; at = [DateTime]::UtcNow }; cursor = @{ what = 'work'; at = [DateTime]::UtcNow } }; Set-Cloud $true }), @(14100, { Save-Shot 'l-agents-work' }),
+        @(14400, { $t.Stop(); $beat.Stop(); [System.Windows.Threading.Dispatcher]::ExitAllFrames() }))
     $clock = [Diagnostics.Stopwatch]::StartNew(); $script:at = 0; $script:pretend = $false
     $t = New-Object System.Windows.Threading.DispatcherTimer; $t.Interval = [TimeSpan]::FromMilliseconds(100)
     $t.Add_Tick({
@@ -744,7 +967,8 @@ if (-not $created) { return }
 
 # ---------------------------------------------------------------- the link to Claude (or the voice app you chose): a second thread, so the animation never stutters.
 # It looks for the app's own call buttons every 2.5 s (about 40 ms a look) and presses them when asked. During a call it also reads
-# how loud the Claude app is (one number, no sound) and, only if you turned captions on, the text in Windows' Live Captions window.
+# how loud the Claude app is (one number, no sound) and, unless you turned its words off, the sentences Claude writes in the chat as it says them.
+# An app that doesn't write them (Codex, Antigravity) needs Windows' Live Captions for that.
 $Link = {
     param($box)
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -792,7 +1016,22 @@ $Link = {
         while ((Get-Date) -lt $until) { Start-Sleep -Milliseconds 300; if (Look) { return 'connected' } }
         $box.why = 'pressed the button, but no call appeared'; 'failed'
     }
-    # Claude's words come from Windows' own Live Captions. The names of its window and text are Windows', so they may change with an update.
+    # What Claude says aloud stands in its chat, in rows with "_spoken:" and an id in their name. The id starts with the time it was made, so words from before this call are left alone.
+    # ponytail: the names are the app's own and may change with an update. Then he shows no words, and the rest of the call still works.
+    function Read-Spoken {
+        foreach ($w in @(Get-Window)) {
+            $feed = $w.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition ($A::NameProperty), 'Chat messages')); if (-not $feed) { continue }
+            $ask = New-Object System.Windows.Automation.CacheRequest; $ask.Add($A::AutomationIdProperty); $ask.Add($A::NameProperty); $use = $ask.Activate()
+            try {
+                $rows = @($feed.FindAll('Descendants', (New-Object System.Windows.Automation.PropertyCondition ($A::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Group))) | Where-Object { $_.Cached.AutomationId -match '_spoken:([0-9a-f]{8})-([0-9a-f]{4})-' -and [Convert]::ToInt64($Matches[1] + $Matches[2], 16) -ge $script:since })
+                for ($n = $rows.Count - 1; $n -ge 0; $n--) {
+                    $t = @($rows[$n].FindAll('Descendants', (New-Object System.Windows.Automation.PropertyCondition ($A::ControlTypeProperty), ([System.Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Cached.Name })
+                    if ($t.Count -gt 1 -and $t[0] -like "$($App.spoken)*") { return @{ id = $rows[$n].Cached.AutomationId; text = (($t[1..($t.Count - 1)] -join ' ') -replace '\s+', ' ').Trim() } }
+                }
+            } finally { $use.Dispose() }
+        }
+    }
+    # Any other app's words come from Windows' own Live Captions. The names of its window and text are Windows', so they may change with an update.
     function Read-Captions {
         if (-not $script:captions) {
             $w = $A::RootElement.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition ($A::ClassNameProperty), 'LiveCaptionsDesktopWindow'))
@@ -801,7 +1040,7 @@ $Link = {
         try { if ($script:captions) { return ($script:captions.Current.Name -replace '\s+', ' ').Trim() } } catch { $script:captions = $null }
         ''
     }
-    $script:missed = 0; $script:seen = @(); $script:captions = $null
+    $script:missed = 0; $script:seen = @(); $script:captions = $null; $script:since = 0
     while (-not $box.quit) {
         try {
             $cmd = $box.cmd; $box.cmd = $null
@@ -812,16 +1051,16 @@ $Link = {
                 'audio' { Show-Claude; [void](Look); [void](Press $AudioNames) }
                 'show' { Show-Claude }
             }
-            [void](Look); $box.looked = $true
+            $was = $box.live; [void](Look); $box.looked = $true; if ($box.live -and -not $was) { $script:since = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() - 4000; $box.said = $null }
             if ($box.live) { try { $box.voices = [Loudness]::Find([int[]]@(Get-Process $App.process -ErrorAction SilentlyContinue).Id) } catch { $box.deaf = "$($_.Exception.Message)" } }
         } catch { $box.why = "$($_.Exception.Message)"; if ($cmd -eq 'call') { $box.result = 'failed' } }
         for ($i = 0; $i -lt 25 -and -not $box.cmd -and -not $box.quit; $i++) {
             Start-Sleep -Milliseconds 100
-            if ($box.live) { try { $box.level = [Loudness]::Now(); if ($i % 3 -eq 0 -and $box.captions) { $box.words = Read-Captions } } catch { $box.level = 0.0; $box.deaf = "$($_.Exception.Message)" } } else { $box.level = 0.0 }
+            if ($box.live) { try { $box.level = [Loudness]::Now(); $box.you = [Loudness]::You(); if ($box.captions) { if ($App.spoken) { if ($i % 8 -eq 0) { $said = Read-Spoken; if ($said) { $box.said = $said } } } elseif ($i % 3 -eq 0) { $box.words = Read-Captions } } } catch { $box.level = 0.0; $box.deaf = "$($_.Exception.Message)" } } else { $box.level = $box.you = 0.0 }
         }
     }
 }
-$box = [hashtable]::Synchronized(@{ app = $App; cmd = $null; result = $null; why = ''; live = $false; muted = $false; audio = $false; looked = $false; quit = $false; level = 0.0; words = ''; captions = $false; deaf = ''; voices = 0; loudest = 0.0 })
+$box = [hashtable]::Synchronized(@{ app = $App; cmd = $null; result = $null; why = ''; live = $false; muted = $false; audio = $false; looked = $false; quit = $false; level = 0.0; you = 0.0; words = ''; said = $null; captions = $false; deaf = ''; voices = 0; loudest = 0.0 })
 $linkRunner = [PowerShell]::Create(); [void]$linkRunner.AddScript($Link.ToString()).AddArgument($box)
 
 # ---------------------------------------------------------------- the listener
@@ -836,6 +1075,7 @@ function Start-Ears {
         $e.Add_RecognizeCompleted({ param($s, $a) if ($script:engine -eq $s) { $script:retryAt = (Get-Date).AddSeconds(2); Stop-Ears } })   # microphone unplugged or changed
         $e.RecognizeAsync('Multiple'); $script:engine = $e; $script:noMic = $false; Write-Log 'listening'
     } catch {
+        if ($e) { $e.Dispose() }
         if (-not $script:noMic) { Write-Log "no microphone: $($_.Exception.Message)" }
         $script:noMic = $true; $script:retryAt = (Get-Date).AddSeconds(10)
     }
@@ -848,6 +1088,8 @@ function Start-CallNow([string]$how) {
 foreach ($id in 'talk', 'retry') { $ui[$id].Add_Click({ Start-CallNow 'button pressed' }) }
 foreach ($id in 'mute', 'unmute') { $ui[$id].Add_Click({ $box.cmd = 'mute' }) }
 $ui['open'].Add_Click({ $box.cmd = 'show' })
+if ($ui['follow']) { $ui['follow'].Add_Click({ Set-Follow $true }) }; if ($ui['unfollow']) { $ui['unfollow'].Add_Click({ Set-Follow $false }) }
+if ($ui['treat']) { $ui['treat'].Add_Click({ New-Treat }) }
 $ui['end'].Add_Click({ $box.cmd = 'end' })
 if ($ui['see']) { $ui['see'].Add_Click({ $h = $cat.news.app; Set-Cloud $false; if ($h) { [Desk]::Show([IntPtr]$h) } }) }      # the AI app that asked, to the front
 
@@ -863,11 +1105,13 @@ function New-Icon([string]$kind) {      # listening: his head. live: the head wi
 $Icons = @{}; foreach ($k in 'listening', 'live', 'off') { $Icons[$k] = New-Icon $k }
 $tray = New-Object System.Windows.Forms.NotifyIcon
 $menu = New-Object System.Windows.Forms.ContextMenuStrip
-$Say = @{ agents = 'Tell me about other AI apps'; none = 'None found on this PC'; boot = 'Start with Windows' }; foreach ($p in $D.menu.PSObject.Properties) { $Say[$p.Name] = Get-Words $p.Value }
+$Say = @{ agents = 'Tell me about other AI apps'; none = 'None found on this PC'; boot = 'Start with Windows'; follow = 'Follow my cursor'; treat = 'Give him a treat'; volume = 'Volume'; silent = 'Off'; size = 'Size' }; foreach ($p in $D.menu.PSObject.Properties) { $Say[$p.Name] = Get-Words $p.Value }
 $miCall = $menu.Items.Add($Say.talk); $miMute = $menu.Items.Add($Say.mute); $miAudio = $menu.Items.Add($Say.audio); [void]$menu.Items.Add('-')
-$miZoom = $menu.Items.Add($Say.zoomies); $miClimb = $menu.Items.Add($Say.climb); $miStill = $menu.Items.Add($Say.stay); $miHide = $menu.Items.Add($Say.hide); $miEdit = $menu.Items.Add($Say.edit); [void]$menu.Items.Add('-')
+$miZoom = $menu.Items.Add($Say.zoomies); $miClimb = $menu.Items.Add($Say.climb); $miTreat = $menu.Items.Add($Say.treat); $miFollow = $menu.Items.Add($Say.follow); $miStill = $menu.Items.Add($Say.stay); $miHide = $menu.Items.Add($Say.hide); $miVolume = $menu.Items.Add($Say.volume); $miSize = $menu.Items.Add($Say.size); $miEdit = $menu.Items.Add($Say.edit); [void]$menu.Items.Add('-')
 $miToggle = $menu.Items.Add($Say.deafen); $miWords = $menu.Items.Add($Say.words); $miAgents = $menu.Items.Add($Say.agents); $miBoot = $menu.Items.Add($Say.boot); $miQuit = $menu.Items.Add($Say.quit)
 $tray.ContextMenuStrip = $menu
+$ShowMenu = [System.Windows.Forms.NotifyIcon].GetMethod('ShowContextMenu', [Reflection.BindingFlags]'Instance, NonPublic')      # the icon's own way to open its menu, so it also closes when you click somewhere else
+$ui.Cat.Add_PreviewMouseRightButtonUp({ param($s, $e) $e.Handled = $true; if ($ShowMenu) { [void]$ShowMenu.Invoke($tray, $null) } })
 $script:trayLook = ''
 function Update-Look {
     $kind = $(if ($box.live) { 'live' } elseif ($script:on -and $script:engine) { 'listening' } else { 'off' })
@@ -875,7 +1119,7 @@ function Update-Look {
         elseif ($script:noMic) { 'Okay Claude: no microphone found' } elseif ($script:engine) { 'Okay Claude: listening for the phrase' } else { 'Okay Claude: starting' })
     $cat.phrase = [bool]$script:engine -or $script:starting -or $box.live
     Set-Mood $(if ($script:starting) { 'starting' } elseif ($box.live) { if ($box.muted) { 'muted' } else { 'live' } } elseif ($cat.mood -eq 'failed') { 'failed' } else { 'idle' })
-    $miStill.Text = $(if ($cat.still) { $Say.walk } else { $Say.stay }); $miAudio.Visible = $box.live -and $box.audio; $miZoom.Visible = $miClimb.Visible = -not $box.live -and -not $Calm
+    $miStill.Text = $(if ($cat.still) { $Say.walk } else { $Say.stay }); $miFollow.Checked = $cat.follow; $miFollow.Visible = -not $Calm; $miTreat.Visible = $HasTreat -and -not $box.live; $miSize.Enabled = $cat.mood -eq 'idle'; $miAudio.Visible = $box.live -and $box.audio; $miZoom.Visible = $miClimb.Visible = -not $box.live -and -not $Calm
     if ("$kind$text$($script:on)" -eq $script:trayLook) { return }
     $script:trayLook = "$kind$text$($script:on)"
     $tray.Icon = $Icons[$kind]; $tray.Text = $text; Set-Content $PidFile $PID, $text
@@ -888,17 +1132,23 @@ $tray.Add_MouseClick({ param($s, $a) if ($a.Button -eq 'Left') { if ($box.live) 
 $miMute.Add_Click({ $box.cmd = 'mute' })
 $miAudio.Add_Click({ $box.cmd = 'audio' })
 $miZoom.Add_Click({ Start-Zoomies })
+$miTreat.Add_Click({ New-Treat })
+foreach ($v in 0, 5, 10, 15, 20, 30, 50, 100) { $i = $miVolume.DropDown.Items.Add($(if ($v) { "$v%" } else { $Say.silent })); $i.Tag = $v; $i.Add_Click({ param($s, $a) Set-Volume $s.Tag }) }
+foreach ($v in 75, 100, 125, 150, 200) { $i = $miSize.DropDown.Items.Add("$v%"); $i.Tag = $v; $i.Checked = $v -eq [math]::Round($Zoom * 100); $i.Add_Click({ param($s, $a) Set-Size $s.Tag }) }
+function Set-Size([int]$to) { if ($to -eq [math]::Round($Zoom * 100) -or $cat.mood -ne 'idle') { return }; try { $null = New-Item -ItemType Directory -Force (Split-Path $ZoomFile); Set-Content $ZoomFile $to } catch { Write-Log "size not kept: $($_.Exception.Message)"; return }; $script:again = $true; $tick.Stop(); [System.Windows.Threading.Dispatcher]::ExitAllFrames() }      # he comes back in the new size
+$miVolume.Add_DropDownOpening({ foreach ($i in $miVolume.DropDown.Items) { $i.Checked = $i.Tag -eq $script:Volume } })
 $miClimb.Add_Click({ if ($cat.mood -eq 'idle' -and -not $cat.side -and -not (Test-Busy)) { Set-Cloud $false; if ($cat.win -and -not (Start-Wall)) { Set-Plan @((New-Hop $null), @{ do = 'wall' }) } elseif (-not $cat.win) { [void](Start-Wall $true) } } })
 $miEdit.Add_Click({ Start-Process $DesignFile })
 $miToggle.Add_Click({ $script:on = -not $script:on; if ($script:on) { $script:retryAt = Get-Date } else { Stop-Ears } })
+$miFollow.Add_Click({ Set-Follow (-not $cat.follow) })
 $miStill.Add_Click({ Set-Still (-not $cat.still) })
 $miHide.Add_Click({ $cat.hidden = -not $cat.hidden; $miHide.Text = $(if ($cat.hidden) { $Say.show } else { $Say.hide }); Show-Cat })
-function Switch-Captions {      # Windows shows its own set-up the first time, and its own caption bar
+function Switch-Captions {      # only for an app that doesn't write its words: then Windows shows its own set-up the first time, and its own caption bar
     $box.captions = -not $box.captions; $miWords.Checked = $box.captions; $box.words = ''; Set-Words ''
-    if ($box.captions -and -not (Get-Process LiveCaptions -ErrorAction SilentlyContinue)) { try { Start-Process LiveCaptions.exe } catch { $box.captions = $miWords.Checked = $false; Write-Log "no Live Captions: $($_.Exception.Message)" } }
+    if ($box.captions -and -not $App.spoken -and -not (Get-Process LiveCaptions -ErrorAction SilentlyContinue)) { try { Start-Process LiveCaptions.exe } catch { $box.captions = $miWords.Checked = $false; Write-Log "no Live Captions: $($_.Exception.Message)" } }
 }
 $miWords.Add_Click({ Switch-Captions })
-if ($Does.captions) { Switch-Captions }
+if ($Does.captions -and $App.spoken) { Switch-Captions }
 # Other AI apps: the ones on this PC, ticked when they tell him what they do. A click connects one (it adds a line to that app's own settings) or takes it out.
 $miAgents.DropDown.Items.Add('...') | Out-Null
 $miAgents.Add_DropDownOpening({
@@ -907,8 +1157,10 @@ $miAgents.Add_DropDownOpening({
     foreach ($id in $ids) { $i = $miAgents.DropDown.Items.Add($Agents[$id].name); $i.Tag = $id; $i.Checked = Test-Connected $id
         $i.Add_Click({ param($s, $a) $id = $s.Tag; $on = -not $s.Checked; try { Set-Agent $id $on; Write-Log "$id $(if ($on) { 'connected' } else { 'disconnected' })"; $tray.ShowBalloonTip(9000, "$($Agents[$id].name) $(if ($on) { 'is connected' } else { 'is disconnected' })", $(if ($on) { $Agents[$id].note } else { 'Its settings are as they were.' }), 'Info') } catch { Write-Log "$id not connected: $_"; $tray.ShowBalloonTip(9000, "$($Agents[$id].name) is not connected", "$_", 'Warning') } }) }
 })
-$Boot = Join-Path ([Environment]::GetFolderPath('Startup')) 'Okay Claude.lnk'; $miBoot.Checked = Test-Path $Boot
-$miBoot.Add_Click({ if (Test-Path $Boot) { Remove-Item $Boot } else { $l = (New-Object -ComObject WScript.Shell).CreateShortcut($Boot); $l.TargetPath = (Get-Command powershell).Source; $l.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Start"; $l.WorkingDirectory = $PSScriptRoot; $l.WindowStyle = 7; $l.Save() }; $miBoot.Checked = Test-Path $Boot })
+$Boot = Join-Path ([Environment]::GetFolderPath('Startup')) 'Okay Claude.lnk'
+function Test-Boot { (Test-Path $Boot) -and (New-Object -ComObject WScript.Shell).CreateShortcut($Boot).Arguments.Contains("`"$PSCommandPath`"") }      # a shortcut to an older folder of his doesn't count: a click points it here
+$miBoot.Checked = Test-Boot
+$miBoot.Add_Click({ if (Test-Boot) { Remove-Item $Boot } else { $l = (New-Object -ComObject WScript.Shell).CreateShortcut($Boot); $l.TargetPath = (Get-Command powershell).Source; $l.Arguments = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Start"; $l.WorkingDirectory = $PSScriptRoot; $l.WindowStyle = 7; $l.Save() }; $miBoot.Checked = Test-Boot })
 $miQuit.Add_Click({ [System.Windows.Threading.Dispatcher]::ExitAllFrames() })
 
 $tick = New-Object System.Windows.Threading.DispatcherTimer ([System.Windows.Threading.DispatcherPriority]'Normal'); $tick.Interval = [TimeSpan]::FromMilliseconds(100)      # Normal: otherwise it waits up to 2 s while he moves, and your phrase with it
@@ -927,18 +1179,19 @@ $tick.Add_Tick({
         elseif ($want -and -not $script:engine -and $now -ge $script:retryAt) { Start-Ears }
         Update-Look
         if ($Tells -and $now -ge $script:newsAt) { $script:newsAt = $now.AddMilliseconds(500); Read-News; Show-News }
-        Set-Voice $box.level
+        Set-Voice $box.level; Set-Heard $box.you
         if ($now -ge $script:fileAt) {      # norton.html was saved: come back with the new design. Never in the middle of a call, never with a broken file.
-            $script:fileAt = $now.AddSeconds(2); $time = (Get-Item $DesignFile -ErrorAction SilentlyContinue).LastWriteTimeUtc
+            $script:fileAt = $now.AddSeconds(2); $time = (Get-Item -LiteralPath $DesignFile -ErrorAction SilentlyContinue).LastWriteTimeUtc
             if ($time -and $time -ne $DesignTime -and $cat.mood -eq 'idle') {
                 try { [void](Read-Design (Get-DesignText)); $script:again = $true; $tick.Stop(); [System.Windows.Threading.Dispatcher]::ExitAllFrames(); return }
                 catch { $script:DesignTime = $time; Write-Log "norton.html was saved with a mistake, keeping the old design: $($_.Exception.Message)" }
             }
         }
         if ($box.live) { $box.loudest = [math]::Max($box.loudest, $box.level) }      # one line per call, so a silent mouth can be explained afterwards
-        elseif ($script:wasLive) { Write-Log ('call over: the app had {0} entries in the mixer, loudest {1:n3}; loudest other app {2:n3} {3} {4}' -f $box.voices, $box.loudest, [Loudness]::OtherTop, $(try { (Get-Process -Id ([Loudness]::OtherId) -ErrorAction Stop).ProcessName } catch { '' }), $box.deaf); [Loudness]::OtherTop = 0; $box.loudest = 0.0; $box.deaf = '' }
+        elseif ($script:wasLive) { Write-Log ('call over: the app had {0} entries in the mixer, loudest {1:n3}; loudest other app {2:n3} {3}' -f $box.voices, $box.loudest, [Loudness]::OtherTop, $box.deaf); [Loudness]::OtherTop = 0; $box.loudest = 0.0; $box.deaf = '' }
         $script:wasLive = $box.live
-        if ($cat.talking -and $box.captions -and $box.words) { Set-Words $box.words }      # captions hear every app, so they are only shown while Claude is the one talking
+        if ($box.captions -and $App.spoken -and $box.live) { Step-Said $now }
+        elseif ($cat.talking -and $box.captions -and $box.words) { Set-Words $box.words }      # captions hear every app, so they are only shown while Claude is the one talking
     } catch { Write-Log "error: $($_.Exception.Message) line $($_.InvocationInfo.ScriptLineNumber)" }
 })
 $script:fileAt = $script:newsAt = Get-Date; $script:again = $false

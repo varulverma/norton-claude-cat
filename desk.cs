@@ -24,6 +24,17 @@ public static class Desk
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
     public static string Front() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); try { return System.Diagnostics.Process.GetProcessById((int)p).ProcessName; } catch { return ""; } }      // the app you are using
+    [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint Size, At; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref INPUT i);
+    public static double Idle() { INPUT i = new INPUT(); i.Size = 8; GetLastInputInfo(ref i); return unchecked((uint)Environment.TickCount - i.At) / 1000.0; }      // seconds since your last key press or mouse move. Which key, nobody asks.
+    public static byte[] Softer(byte[] wav, double by)      // the same sound at another volume. 16-bit WAV only.
+    {
+        int at = 12; while (at + 8 <= wav.Length && Encoding.ASCII.GetString(wav, at, 4) != "data") at += 8 + BitConverter.ToInt32(wav, at + 4) + (BitConverter.ToInt32(wav, at + 4) & 1);
+        if (at + 8 > wav.Length || BitConverter.ToInt16(wav, 34) != 16) throw new Exception("save it as a 16-bit WAV");
+        byte[] b = (byte[])wav.Clone(); int end = (int)Math.Min(wav.Length - 1, at + 8L + (uint)BitConverter.ToInt32(wav, at + 4));
+        for (int i = at + 8; i < end; i += 2) { short v = (short)(BitConverter.ToInt16(b, i) * by); b[i] = (byte)v; b[i + 1] = (byte)(v >> 8); }
+        return b;
+    }
     public static void Show(IntPtr h) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); }      // to the front, back from the taskbar if it was minimised
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int size);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
@@ -123,6 +134,14 @@ public static class Loudness
 {
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class Devices { }
     [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport] interface IDevices { [PreserveSig] int All(int flow, int state, out IDeviceList l); }
+    static List<IMeter> mics = new List<IMeter>();
+    static void FindMics()      // Windows keeps one loudness number for each microphone. Reading it opens no microphone.
+    {
+        List<IMeter> found = new List<IMeter>(); IDeviceList all; int n; if (((IDevices)new Devices()).All(1, 1, out all) != 0) return; all.Count(out n);
+        for (int i = 0; i < n; i++) { IDevice d; object o; Guid g = typeof(IMeter).GUID; if (all.Get(i, out d) == 0 && d.Activate(ref g, 23, IntPtr.Zero, out o) == 0) found.Add((IMeter)o); }
+        mics = found;
+    }
+    public static double You() { float top = 0, f; foreach (IMeter m in mics) if (m.Peak(out f) == 0 && f > top) top = f; return top; }      // how loud you are: 0 to 1
     [Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport] interface IDeviceList { [PreserveSig] int Count(out int n); [PreserveSig] int Get(int i, out IDevice d); }
     [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport] interface IDevice { [PreserveSig] int Activate(ref Guid id, int ctx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
     [Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown), ComImport] interface IManager { int a(); int b(); [PreserveSig] int Sessions(out ISessions s); }
@@ -143,7 +162,7 @@ public static class Loudness
             ISessions s; int m; if (((IManager)o).Sessions(out s) != 0) continue; s.Count(out m);
             for (int j = 0; j < m; j++) { object x; uint pid; if (s.Get(j, out x) != 0) continue; ((ISession)x).Pid(out pid); if (Array.IndexOf(pids, (int)pid) >= 0) found.Add((IMeter)x); else { rest.Add((IMeter)x); ids.Add(pid); } }
         }
-        meters = found; others = rest; otherIds = ids; return found.Count;
+        meters = found; others = rest; otherIds = ids; FindMics(); return found.Count;
     }
     public static double Now() { float top = 0, f; foreach (IMeter m in meters) if (m.Peak(out f) == 0 && f > top) top = f; for (int i = 0; i < others.Count; i++) if (others[i].Peak(out f) == 0 && f > OtherTop) { OtherTop = f; OtherId = otherIds[i]; } return top; }      // 0 to 1
 }
