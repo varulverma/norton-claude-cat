@@ -213,11 +213,13 @@ Right-click it, or right-click Norton himself, for the menu:
 | **Mute** / **Unmute**, **Audio settings** | Only during a call. |
 | **Zoomies!** | He races around, right now. |
 | **Give Norton a treat** | A fish appears beside him, see [Everything he does](#everything-he-does). |
+| **Play with Norton** | A slingshot and a ball, see [Play mode](#play-mode). Again to stop. |
+| **Costume** | Jetpack, Astronaut, Spaceship, Knight, Samurai, the ones you made, or **None**. See [Costumes](#costumes). Not during a call. |
 | **Go climbing!** | He goes up the wall that is further from your cursor and all the way over the ceiling. If he is on a window, he climbs down its side. |
 | **Stay put** / **Walk around** | Keeps him where he is, or lets him go. |
 | **Hide Norton** / **Show Norton** | He still listens while hidden. |
 | **Volume** | How loud his cat sounds are, from 5% to 100%, or **Off**. He starts **Off**. |
-| **Size** | Makes everything smaller or bigger together: him, his buttons, his words and the fish. 75% to 200%. He is gone for a few seconds and comes back in the new size. |
+| **Size** | Makes everything smaller or bigger together: him, his buttons, his words and the fish. 50% to 300%. He changes on the spot and his feet stay where they are. There are only sizes that keep him sharp, so a screen with another display scale has other steps. Below 100% his words and buttons keep their size, so you can still read and hit them. |
 | **Change Norton (design system)** | Opens his page, see [Make him yours](#make-him-yours). |
 | **Stop listening for the phrase** / **Listen for the phrase** | Lets go of the microphone, or takes it back. |
 | **Show Claude's words** | Claude's side of the call, written over his head. |
@@ -225,7 +227,7 @@ Right-click it, or right-click Norton himself, for the menu:
 | **Start with Windows** | Ticked: he is there every time you sign in. |
 | **Quit Okay Claude** | Stops everything. |
 
-Stay put, hidden and not listening last until you quit. After a restart he is back to normal. Volume and size are remembered.
+Stay put, hidden and not listening last until you quit. After a restart he is back to normal. Volume, size and his costume are remembered.
 
 ## Everything he does
 
@@ -236,6 +238,8 @@ Stay put, hidden and not listening last until you quit. After a restart he is ba
 - **Pick him up:** press and drag. He hangs from your hand by the scruff and swings. Let go and he falls onto the window or taskbar below. From high up he lands, looks shocked, and washes as if nothing happened.
 - **Pet him.** Move the cursor back and forth over him, without pressing. He shuts his eyes and purrs for as long as you go on.
 - **Give him a treat.** Tap him and press the **fish**. Drag it onto him and he eats it and purrs. Let go of it anywhere else and he comes to get it, also up on a window.
+- **Play with him.** Tap him and press the **ball**, see [Play mode](#play-mode).
+- **Dress him up.** Choose a *Costume* in his menu, see [Costumes](#costumes).
 - **Reach for him.** He holds still when the cursor is on him, so he is easy to tap.
 
 **He does the rest by himself.** Nearly every habit has its own switch on his page, under *What he does*.
@@ -246,7 +250,8 @@ Stay put, hidden and not listening last until you quit. After a restart he is ba
 | <img src="docs/norton-jump.gif" width="96" alt="Norton jumping"> | **Jumps onto windows** | He crouches, leaps in an arc and lands softly. Not on maximised windows. |
 | <img src="docs/norton-climb.gif" width="96" alt="Norton climbing"> | **Climbs walls** | Up the sides of the screen and of your windows, then over the edge or back down. |
 | <img src="docs/norton-ceil.gif" width="96" alt="Norton walking upside down"> | **Walks the ceiling** | Sometimes he goes on, upside down, along the top of the screen. Then he lets go and lands on his feet. |
-| <img src="docs/norton-play.gif" width="96" alt="Norton batting with a paw"> | **Chases the cursor** | Move it near him and he runs after it and bats at it. After about 10 seconds he leaves it alone for a while. |
+| <img src="docs/norton-play.gif" width="96" alt="Norton batting with a paw"> | **Chases the cursor** | Move it near him and he runs after it and bats at it. Take it far away and after about three seconds he gives up. After about 10 seconds he leaves it alone for a while. |
+| <img src="docs/norton-pupils.gif" width="96" alt="Norton sitting, his pupils opening"> | **Watches a close cursor** | His eyes follow the cursor only while it is close to him. Far away for about three seconds and he lets it go and looks ahead again. |
 | <img src="docs/norton-stalk.gif" width="96" alt="Norton crouched, his tail up"> | **Pounces** | Leave the cursor still near him. He crouches, wiggles and jumps on it. About every minute and a half at most, and not while you type. |
 | <img src="docs/norton-pupils.gif" width="96" alt="Norton sitting, his pupils going from a slit to big and round and back"> | **Opens his eyes wide** | Move the cursor fast and his black pupils turn big and round, like a cat who has seen something. When it slows down they close to a slit again. |
 | <img src="docs/norton-lick.gif" width="96" alt="Norton licking"> | **Licks window buttons** | He leans over and licks minimise or close. Your click goes straight through him to the button. |
@@ -262,6 +267,17 @@ Stay put, hidden and not listening last until you quit. After a restart he is ba
 | <img src="docs/norton-purr.gif" width="96" alt="Norton with his eyes shut, happy"> | **Purrs** | After a treat, and while you pet him. |
 | <img src="docs/norton-sit.gif" width="96" alt="Norton sitting"> | **Sits and blinks** | His tail sways and an ear flicks now and then. |
 
+### Play mode
+
+Tap him and press the **ball**, or choose *Play with Norton* in his menu. A slingshot comes up from the bottom of the screen and a ball hops out of it.
+
+- **Drag the ball into the slingshot** and he crouches, wiggles and gets ready.
+- **Pull and let go.** The ball flies and bounces off the floor, the walls and the tops of your windows. He races after it and leaps at it.
+- **Drop the ball without the slingshot** and it just falls. He storms towards it, slows down when he is close, and taps it with his paw.
+- **Your cursor is a toy too.** While you play he chases it every time it comes close, without the usual rest in between. You can still pet him.
+
+After a few taps he has had enough of the ball, until you pick it up again. Press the ball button again to stop. A call, a full-screen film, a treat or *Follow my cursor* also ends it, and so does leaving it alone for a minute and a half. If Windows' *Animation effects* are off, there is no play mode.
+
 **You can hear him**
 
 His sound starts off. Right-click him, open *Volume* and pick a number, and he answers with a meow.
@@ -276,6 +292,26 @@ Want the sound of your own cat? Record it as a 16-bit WAV and put it in the `sou
 - He hides when a film, a game or a presentation fills the screen.
 - On the walls and ceiling of the screen, clicks go through him, and he lets go when your cursor comes near.
 - If Windows' *Animation effects* are off, he sits still and does none of this.
+
+## Costumes
+
+<img src="docs/costumes.png" width="744" alt="Norton with a jetpack, as an astronaut, in a small spaceship, as a knight and as a samurai">
+
+Right-click him, open *Costume* and pick one. He runs off at the nearest corner, changes, and comes back in it:
+
+| Costume | How he comes back |
+|---|---|
+| **Jetpack** | He flies a loop with a trail of smoke, lands and salutes. |
+| **Astronaut** | He floats down, bounces twice and plants his flag. |
+| **Spaceship** | It lands with nobody in it. Then he pops up. He never walks in it, he hovers. |
+| **Knight** | His sword lands first. He leaps after it and holds it up. |
+| **Samurai** | Two eyes in the mist, one cut, and petals fall. |
+
+He keeps it on until you choose another one or *None*, also after a restart. If something comes first, such as a call or a tap, he skips the show and just wears it. Helmets come off while he wears his headphones.
+With more than one screen he uses a corner where the screens end, never an edge between two of them. With Windows' animations switched off he changes on the spot.
+
+**Make your own.** Choose *Costume*, then *Make a costume...*, or open `norton.html` and go to **Costumes**. Press **Make a costume**, or copy one you like. Pick something for his head, body, back and paw, or a ship to ride, then how he comes back, and your own two colours if you want.
+Press **Save to the app** and it is in his menu. A new costume takes about a quarter of a minute to draw. If you change his coat, every costume is drawn again, which can take a minute or more.
 
 ## More than one screen
 
@@ -317,7 +353,8 @@ Norton himself, Bright orange, Ginger all over, Tuxedo, Grey tabby, Calico, Siam
 | Panel | What is in it |
 |---|---|
 | **My cat** | His name. Coat: fur, stripes, white, how much white, and the pattern (stripes, plain, patches, points). Face: eye shape (slit, big, bright, dots, small, happy), eye, iris, nose and ear colours, and ear shape (pointed, round, folded). Collar (band, bandana, bow) and charm (bell, tag). Wearing (party hat, crown, flower, glasses). Build: head, cheeks, ears, chubbiness, legs, tail. Size on the screen, and his outline. |
-| **What he does** | Which app your calls go to. The wake phrases, and how sure he must be. Whether his buttons show by themselves, and whether he shows the app's words. Whether he tells you about other AI apps, and after how long a job. A switch for every habit. His voice: how loud, and how often he meows. Every timing: walking, running and climbing speed, how long he sits and naps, how far he sees the cursor, how often he slips, how often he gets zoomies, how fast the cursor must move before his eyes go wide. |
+| **Costumes** | The costume you chose above it: its name, what he wears, how he comes back, and its colours. |
+| **What he does** | Which app your calls go to. The wake phrases, and how sure he must be. Whether his buttons show by themselves, and whether he shows the app's words. Whether he tells you about other AI apps, and after how long a job. A switch for every habit. His voice: how loud, and how often he meows. Every timing: walking, running and climbing speed, how long he sits and naps, how far he sees the cursor and when he lets it go, how high the ball bounces, how often he slips, how often he gets zoomies, how fast the cursor must move before his eyes go wide. |
 | **Foundations** | The colours, letters and spacing of his words and buttons. |
 | **Atoms** | The lamp that lights him, his shine and shadows, the live dot, the icon size. |
 | **Molecules** | The buttons: size, labels, colours, icons. **His face is painted here too:** click an eye, his nose or his mouth and paint it pixel by pixel. |
@@ -384,6 +421,7 @@ and if the file ever does break, he ignores it and keeps his last good look.
 | `agents.ps1` | Connects other AI apps, and disconnects them. Run it by itself to see which are connected. |
 | `desk.cs` | Knows where the screens and window edges are and how loud Claude is. Compiled when he starts. |
 | `start.cmd`, `stop.cmd` | On and off. |
+| `costumes/` | The way from his menu to the costumes on his page, and a check that draws every costume in every pose. |
 | `docs/` | The pictures in this guide. |
 | `LICENSE` | What you may do with all this. |
 | `vrl.json` | The design rules this project follows. |
@@ -422,14 +460,15 @@ Checked on 30 December 2026, on one Windows 11 PC:
 - the real OpenCode and the real Claude Code telling him about a turn (for Claude Code the turn ended in a sign-in error, so "needs you" was not seen for real);
 - 54 spoken phrases in two voices: the right ones wake him, similar ones like "Okay Google" and "Okay, cloudy" don't;
 - every state, in pictures, and his words and buttons in 108 combinations of state and place: never cut off, never off the screen, never over his face;
+- the same day, costumes: every costume in all 32 poses, drawn and checked by a script. On the real screen: the shows at both corners, from a wall, from a window and with a pretend second screen, seven ways to interrupt one, and ten changes in a row. A costume made on the page was saved to a stand-in file and then worn, so the browser's own save window is still to try. A show plays at 30 pictures a second, fewer when the PC is very busy;
+- a real full-screen window: he goes away and comes back. In real calls he hears how loud Claude is, which is what moves his mouth;
 - the page: the walkthrough with a keyboard, saving, undo, the panels, phone width, with motion off, and no faults from an automatic accessibility check.
 
 He usually takes a step every 17 ms. An earlier version, kept moving almost all the time, used about 18% of one processor core; he uses less when he rests.
 
-**Not checked yet:** petting him with a real mouse, and his sounds through every kind of speaker. A real second screen, and screens with different display scales. Codex, Antigravity, Cursor, Gemini CLI and Copilot CLI for real: their hooks follow the makers' documentation.
-Voice calls with Codex or Antigravity. His mouth while Claude talks in a real call (it works with a test voice), hiding for full screen, Claude's words, and a start right after a PC restart.
+**Still to try for real:** petting him with a real mouse, a costume during a real call, a second screen and other display scales, Claude's words in a real call, voice calls with Codex or Antigravity, and a start right after a PC restart. Codex, Antigravity, Cursor, Gemini CLI and Copilot CLI: their hooks follow the makers' documentation.
 
-**Known limits:** he was only checked at 100% display scale; at 125% his letters may look uneven. The app he calls has to be in English. Two sessions of the same AI app count as one. A party hat loses a few pixels while he pulls himself over an edge.
+**Known limits:** he was only checked on a screen at 100% display scale. On a second screen with another scale, Windows may stretch him and make him look soft. The app he calls has to be in English. Two sessions of the same AI app count as one. A party hat loses a few pixels while he pulls himself over an edge.
 
 ## Licence and credits
 
