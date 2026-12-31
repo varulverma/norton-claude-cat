@@ -1,7 +1,7 @@
 # Norton for Linux
 
 > **Not tested on a real Linux computer yet.** I don't have a Linux system at the moment, so I wrote this version without being able to try it.
-> His behaviour passes its checks on pretend windows, but nobody has seen him on a Linux desktop so far. Expect rough edges.
+> An automatic test starts him on Ubuntu with a pretend screen, and that passes. Nobody has seen him on a real Linux desktop so far, so expect rough edges.
 > If you try him, please [tell me how it went](https://github.com/varulverma/norton-claude-cat/issues), also when it simply works. [What to send](#tell-me-how-it-went) is below.
 
 He is the same cat as on Windows, with the same `norton.html`, sounds and costumes. Only the program around him is new.
@@ -59,7 +59,7 @@ He needs X11 to know where your windows and your cursor are. Wayland keeps that 
 | Follows, chases and pounces on your cursor | yes | no |
 | Hides for full-screen films | yes | only for X11 apps |
 
-This table is what the design should do, not something I have seen.
+This table is how he is made. The Wayland column has not been tried.
 
 ## Calls
 
@@ -124,10 +124,15 @@ Good things to try first: does he show up without a box around him? Can you clic
 | `ears.py`, `setup-voice.sh` | "Okay Claude" (Vosk) |
 | `agents.py` | Connects other AI apps, and disconnects them |
 | `test_cat.py` | Checks that need no screen: `python3 linux/test_cat.py` |
-| `test-screen.sh` | Starts him on a pretend screen and plays with him |
+| `test-screen.sh`, `pretend_claude.py` | Starts him on a pretend screen and plays with him |
 
 ## What has been checked
 
-On 31 December 2026, on Windows, with stand-ins for everything Linux: 17 groups of checks on pretend windows and screens, among them hours of him on his own with windows, screens, taps and calls coming and going at random; connecting and disconnecting all seven AI apps in a pretend home folder; and his drawings, costumes and buttons painted at two display scales and looked at.
+By automatic tests, since 31 December 2026. They run again on GitHub whenever this version changes.
 
-**Never run so far:** GTK, X11, Wayland, AT-SPI, Vosk and the sound players themselves, and a real call.
+- **On Ubuntu 22.04 and 24.04, X11, with a pretend screen:** he starts, sits there without a box around him, opens his buttons when tapped, can be picked up and dropped, shows his menu and stops.
+- **Calls, with a pretend Claude app:** he finds the buttons, starts the call, mutes and hangs up.
+- **"Okay Claude", with a computer voice:** Vosk hears "okay claude" and "hey claude", and doesn't fall for "okay google".
+- **His behaviour, on pretend windows and screens:** 17 groups of checks, among them hours of him on his own with windows, screens, taps and calls coming and going at random. Connecting and disconnecting all seven AI apps in a pretend home folder.
+
+**Not tried yet by anyone:** a real Linux desktop (GNOME, KDE, Cinnamon, Xfce), Wayland, the real Claude app and a real call, a real microphone and voice, hearing his sounds, the icon in the panel, a second screen and high display scales, and Fedora or Arch.
