@@ -1,2 +1,3 @@
 _backup-*/
 brag-output/
+__pycache__/

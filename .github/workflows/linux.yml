@@ -1,0 +1,29 @@
+# Starts the Linux Norton on a real Ubuntu with a pretend screen, plays with him, and keeps pictures of it.
+name: Linux
+on:
+  push: { paths: ['linux/**', 'norton.html', 'start.sh', 'stop.sh', '.github/workflows/linux.yml'] }
+  pull_request: { paths: ['linux/**', 'norton.html', 'start.sh', 'stop.sh', '.github/workflows/linux.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  norton:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-22.04, ubuntu-24.04] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-xlib python3-venv espeak-ng at-spi2-core gir1.2-atspi-2.0 xvfb openbox picom xterm xdotool imagemagick dbus-x11 pulseaudio-utils
+      - run: /usr/bin/python3 linux/test_cat.py
+      - run: sh linux/test-screen.sh pictures
+        env: { PATH: '/usr/bin:/bin:/usr/local/bin' }
+      - name: Okay Claude, spoken by a computer voice
+        run: |
+          sh linux/setup-voice.sh
+          cd "$(mktemp -d)"; voice=~/.local/share/norton-cat/voice
+          for s in 'okay claude' 'hey claude' 'okay google' 'close the door please'; do espeak-ng -v en-us -s 140 -w "$(echo "$s" | tr ' ' _).wav" "$s"; done
+          "$voice/bin/python" "$GITHUB_WORKSPACE/linux/ears.py" "$voice/model" 0.6 'okay claude,hey claude' *.wav | tee heard.txt
+          ! grep -E '^(okay_google|close)' heard.txt | grep -qv 'None$'
+          grep -E '^(okay|hey)_claude' heard.txt | grep -qv 'None$'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'pictures-${{ matrix.os }}', path: pictures }
