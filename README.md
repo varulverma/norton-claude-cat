@@ -297,15 +297,17 @@ Want the sound of your own cat? Record it as a 16-bit WAV and put it in the `sou
 
 <img src="docs/costumes.png" width="744" alt="Norton with a jetpack, as an astronaut, in a small spaceship, as a knight and as a samurai">
 
-Right-click him, open *Costume* and pick one. He runs off at the nearest corner, changes, and comes back in it:
+Right-click him, open *Costume* and pick one. He runs to the nearest corner, a cloud of smoke closes round him, and he comes out in it. All of him stays on the screen the whole time:
 
-| Costume | How he comes back |
+| Costume | How he comes out |
 |---|---|
 | **Jetpack** | He flies a loop with a trail of smoke, lands and salutes. |
-| **Astronaut** | He floats down, bounces twice and plants his flag. |
-| **Spaceship** | It lands with nobody in it. Then he pops up. He never walks in it, he hovers. |
-| **Knight** | His sword lands first. He leaps after it and holds it up. |
+| **Astronaut** | He appears out of thin air, floats down, bounces twice and plants his flag. |
+| **Spaceship** | It appears and lands with nobody in it. Then he pops up. He never walks in it, he hovers. |
+| **Knight** | His sword lands first. He leaps out of the smoke and holds it up. |
 | **Samurai** | Two eyes in the mist, one cut, and petals fall. |
+
+**Pick him up in it.** His cape and sword swing with him, the jetpack sputters and the ship tilts. Let go and he comes down the way his costume does: the jetpack and the ship brake with their engines, the astronaut floats, and the knight's cape opens. Then he shows it off where you put him.
 
 He keeps it on until you choose another one or *None*, also after a restart. If something comes first, such as a call or a tap, he skips the show and just wears it. Helmets come off while he wears his headphones.
 With more than one screen he uses a corner where the screens end, never an edge between two of them. With Windows' animations switched off he changes on the spot.
@@ -460,13 +462,13 @@ Checked on 30 December 2026, on one Windows 11 PC:
 - the real OpenCode and the real Claude Code telling him about a turn (for Claude Code the turn ended in a sign-in error, so "needs you" was not seen for real);
 - 54 spoken phrases in two voices: the right ones wake him, similar ones like "Okay Google" and "Okay, cloudy" don't;
 - every state, in pictures, and his words and buttons in 108 combinations of state and place: never cut off, never off the screen, never over his face;
-- the same day, costumes: every costume in all 32 poses, drawn and checked by a script. On the real screen: the shows at both corners, from a wall, from a window and with a pretend second screen, seven ways to interrupt one, and ten changes in a row. A costume made on the page was saved to a stand-in file and then worn, so the browser's own save window is still to try. A show plays at 30 pictures a second, fewer when the PC is very busy;
+- the same day, costumes: every costume in all 32 poses, drawn and checked by a script. On the real screen: the shows at both corners, from a wall, from a window and with a pretend second screen, seven ways to interrupt one, and ten changes in a row. After that, one by one in every costume and in none: picked up, swung, dropped from high, from low, at the edge and onto a window, tapped, petted, fed, zoomies, naps, up the wall and along the ceiling, following, another size, a pretend call, and picked up in the middle of a change. All of him stayed on the screen in every picture. A costume made on the page was saved to a stand-in file and then worn, so the browser's own save window is still to try. A show plays at 30 pictures a second, fewer when the PC is very busy;
 - a real full-screen window: he goes away and comes back. In real calls he hears how loud Claude is, which is what moves his mouth;
 - the page: the walkthrough with a keyboard, saving, undo, the panels, phone width, with motion off, and no faults from an automatic accessibility check.
 
 He usually takes a step every 17 ms. An earlier version, kept moving almost all the time, used about 18% of one processor core; he uses less when he rests.
 
-**Still to try for real:** petting him with a real mouse, a costume during a real call, a second screen and other display scales, Claude's words in a real call, voice calls with Codex or Antigravity, and a start right after a PC restart. Codex, Antigravity, Cursor, Gemini CLI and Copilot CLI: their hooks follow the makers' documentation.
+**Still to try for real:** petting and carrying him with a real mouse, a costume during a real call, a second screen and other display scales, Claude's words in a real call, voice calls with Codex or Antigravity, and a start right after a PC restart. Codex, Antigravity, Cursor, Gemini CLI and Copilot CLI: their hooks follow the makers' documentation.
 
 **Known limits:** he was only checked on a screen at 100% display scale. On a second screen with another scale, Windows may stretch him and make him look soft. The app he calls has to be in English. Two sessions of the same AI app count as one. A party hat loses a few pixels while he pulls himself over an edge.
 

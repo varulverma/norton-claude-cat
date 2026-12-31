@@ -1,5 +1,5 @@
 // node costumes/build.mjs         draws the costumes in ../norton.html again, the ones whose recipe, coat or poses changed. The page does the same when you press Save to the app.
-// node costumes/build.mjs check   looks at every costume in every pose: is anything cut off, are his eyes there, does he keep his places?
+// node costumes/build.mjs check   looks at every costume in every pose: is anything cut off, are his eyes there, and does all of him stay inside the picture while he comes out?
 import { readFileSync, writeFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 const file = fileURLToPath(new URL('../norton.html', import.meta.url)), raw = readFileSync(file, 'utf8'), page = raw.replace(/\r\n/g, '\n'), rule = '// ' + '-'.repeat(64) + ' ';
 const between = (a, b) => { const i = page.indexOf(a), j = page.indexOf(b, i); if (i < 0 || j < 0) throw Error('not found: ' + a); return page.slice(i, j) };
@@ -20,10 +20,13 @@ class Ctx { constructor(c){this.c=c;this.t=[0,0,1];this.s=[]} set fillStyle(v){t
 globalThis.ImageData=class{constructor(w,h){this.width=w;this.height=h;this.data=new Uint8ClampedArray(w*h*4)}};
 globalThis.FileReader=class{async readAsDataURL(b){this.result='data:x;base64,'+Buffer.from(await b.arrayBuffer()).toString('base64');this.onload()}};
 
-const N = new Function('document', between(rule + 'the rig', rule + 'checks.') + '\nreturn { D, render, dressed, bakeWears, WEAR_RE }')({ getElementById: () => ({ textContent: json }), createElement: () => new Canvas() }), { D, render, dressed } = N;
+const N = new Function('document', between(rule + 'the rig', rule + 'checks.') + '\nreturn { D, render, dressed, bakeWears, WEAR_RE, film, CLIP }')({ getElementById: () => ({ textContent: json }), createElement: () => new Canvas() }), { D, render, dressed } = N;
 if (process.argv[2] === 'check') {
   let bad = 0; for (const [id, suit] of Object.entries(D.costume)) for (const [p, P] of Object.entries(D.pose)) { const data = dressed(D, suit); let cut = 0, blind = 0; const n = P.frames;
     for (let f = 0; f < n; f++) { const g = render(p, f / (P.once ? Math.max(1, n - 1) : n), P.eyes || 'open', P.mouth || 'shut', null, data); if (g[0].some(Boolean) || g.at(-1).some(Boolean) || g.some(r => r[0] || r.at(-1))) cut++; if (!P.eyes && !g.some(r => r.includes(D.look.iris))) blind++ }
     if (cut || blind) { bad++; console.log(`${suit.name}, ${P.name}: ${cut ? `cut off in ${cut} ` : ''}${blind ? `no eyes in ${blind} ` : ''}of ${n}`) } }
-  console.log(bad ? `${bad} to look at` : `${Object.keys(D.costume).length} costumes, ${Object.keys(D.pose).length} poses: all fine`); process.exitCode = bad ? 1 : 0;
+  for (const [id, suit] of [['none', null], ...Object.entries(D.costume)]) { const { w, h, fps } = N.CLIP, cv = new Canvas(); cv.width = w; cv.height = h; const F = N.film(cv.getContext('2d'), suit ? dressed(D, suit) : D, new Map()); let cut = 0;      // his entrance: nothing in it may touch the edge of the picture, which is the edge of the screen
+    for (let i = 0; i < F.len * fps; i++) { F.draw(i / fps); const p = cv.px(); let on = 0; for (let x = 0; x < w; x++) on |= p[x] | p[(h - 1) * w + x]; for (let y = 0; y < h; y++) on |= p[y * w] | p[y * w + w - 1]; if (on) cut++ }
+    if (cut) { bad++; console.log(`${suit ? suit.name : 'No costume'}, his entrance: touches the edge in ${cut} pictures`) } }
+  console.log(bad ? `${bad} to look at` : `${Object.keys(D.costume).length} costumes, ${Object.keys(D.pose).length} poses and every entrance: all fine`); process.exitCode = bad ? 1 : 0;
 } else { const wears = await N.bakeWears(D, page, console.log), end = page.indexOf('</script>', page.indexOf('id="norton-data"')) + 10, clean = page.slice(0, end) + page.slice(end).replace(N.WEAR_RE, ''), next = clean.slice(0, end) + wears + clean.slice(end); if (next === page) console.log('Nothing has changed.'); else { writeFileSync(file, raw.includes('\r\n') ? next.replace(/\n/g, '\r\n') : next); console.log('norton.html has its costumes.') } }

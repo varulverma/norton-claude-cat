@@ -10,6 +10,13 @@ public class Perch { public IntPtr Window; public double Left, Right, Top; }
 
 public static class Desk
 {
+    // where a drawing really is inside its picture: left, top, right, bottom
+    public static int[] Ink(int[] dots, int wide)
+    {
+        int l = wide, t = dots.Length / wide, r = 0, b = 0;
+        for (int i = 0; i < dots.Length; i++) if (((uint)dots[i] >> 24) != 0) { int x = i % wide, y = i / wide; if (x < l) l = x; if (x >= r) r = x + 1; if (y < t) t = y; if (y >= b) b = y + 1; }
+        return new[] { l, t, r, b };
+    }
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
     delegate bool Each(IntPtr h, IntPtr p);
     [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr p);

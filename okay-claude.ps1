@@ -208,10 +208,10 @@ foreach ($w in $catWin, $cloud) { $w.Add_SourceInitialized({ param($s, $a) [Desk
 # His drawings: one picture with every frame of every pose, made by norton.html.
 $Built = $D.built; $sheetBytes = [Convert]::FromBase64String($Built.sheet)
 $Sheet = New-Object System.Windows.Media.Imaging.BitmapImage; $Sheet.BeginInit(); $Sheet.CacheOption = 'OnLoad'; $Sheet.StreamSource = New-Object IO.MemoryStream (, $sheetBytes); $Sheet.EndInit(); $Sheet.Freeze()
-$Frames = @{}; $EyeSheets = @(foreach ($e in @($Built.eyes)) { if ($e) { $b = New-Object System.Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.StreamSource = New-Object IO.MemoryStream (, [Convert]::FromBase64String($e)); $b.EndInit(); $b.Freeze(); $b } })      # only his pupils, half open and wide, laid out like the big picture
+$Frames = @{}; $Inks = @{}; $EyeSheets = @(foreach ($e in @($Built.eyes)) { if ($e) { $b = New-Object System.Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.StreamSource = New-Object IO.MemoryStream (, [Convert]::FromBase64String($e)); $b.EndInit(); $b.Freeze(); $b } })      # only his pupils, half open and wide, laid out like the big picture
 $Glances = $Built.gaze; $GazeSheet = $(if ($Glances.sheet) { $b = New-Object System.Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.StreamSource = New-Object IO.MemoryStream (, [Convert]::FromBase64String($Glances.sheet)); $b.EndInit(); $b.Freeze(); $b })      # his eyes looking eight ways: nine pairs side by side, a row for each width of pupil. An older norton.html has none: he looks straight ahead
 # His costumes. Each has its own drawings and a film of how he comes back in it, in a block of its own in norton.html. Only the one he wears is loaded.
-$WearFile = Join-Path $NortonHome 'costume.txt'; $script:Wear = 'none'; $Plain = @{ built = $Built; sheet = $Sheet; eyes = $EyeSheets; glances = $Glances }
+$WearFile = Join-Path $NortonHome 'costume.txt'; $script:Wear = 'none'; $Built | Add-Member up @(0, 0) -Force; $Plain = @{ built = $Built; sheet = $Sheet; eyes = $EyeSheets; glances = $Glances }
 $Costumes = [ordered]@{}; foreach ($p in @($D.costume.PSObject.Properties)) { if ($p.Name -match '^[a-z][a-z0-9]{0,23}\z' -and $p.Name -ne 'none' -and "$($p.Value.name)".Trim()) { $Costumes[$p.Name] = "$($p.Value.name)".Trim() } }
 $ReadWear = {      # its block: a line of numbers, the film, the drawings. 'none' has only a film. It can run on a second thread, so he never stutters.
     param($file, $id); Add-Type -AssemblyName PresentationCore, WindowsBase; $all = [IO.File]::ReadAllText($file); $i = $all.IndexOf("id=`"norton-wear-$id`"", [StringComparison]::Ordinal); if ($i -lt 0) { throw "norton.html has no drawings for $id. Open it and press Save to the app" }
@@ -221,10 +221,10 @@ $ReadWear = {      # its block: a line of numbers, the film, the drawings. 'none
 }
 function Set-Wear([string]$id, $block = $null) {      # into it at once, on the spot. What can't be read leaves him as he is.
     if ($id -ne 'none') {
-        if (-not $block) { $block = & $ReadWear $DesignFile $id }; $n = $block.info; foreach ($p in $D.pose.PSObject.Properties.Name) { if ($null -eq $n.at.$p -or -not $n.pin.$p) { throw "the costume $id has no drawings for $p. Open norton.html and press Save to the app" } }
+        if (-not $block) { $block = & $ReadWear $DesignFile $id }; $n = $block.info; foreach ($p in $D.pose.PSObject.Properties.Name -ne 'hero') { if ($null -eq $n.at.$p -or -not $n.pin.$p) { throw "the costume $id has no drawings for $p. Open norton.html and press Save to the app" } }
         $script:Built = $n; $script:Sheet = $block.sheet; $script:EyeSheets = @(); $script:Glances = @{ w = $Plain.glances.w; h = $Plain.glances.h; at = $n.eyes }
     } else { $script:Built = $Plain.built; $script:Sheet = $Plain.sheet; $script:EyeSheets = $Plain.eyes; $script:Glances = $Plain.glances }
-    $script:Wear = $id; $Frames.Clear(); foreach ($p in $D.pose.PSObject.Properties.Name) { $Pins[$p] = @($Built.pin.$p) }; Set-Room; $cat.pic = ''; $cat.pin = @(-1, -1); if ($cat.pose) { Show-Frame $cat.pose $cat.pose 0 }
+    if (-not $Built.up) { $Built | Add-Member up @(0, 0) -Force }; $script:Wear = $id; $Frames.Clear(); $script:Inks = @{}; foreach ($p in $D.pose.PSObject.Properties.Name) { $Pins[$p] = @($Built.pin.$p) }; Set-Room; $cat.pic = ''; $cat.pin = @(-1, -1); if ($cat.pose) { Show-Frame $cat.pose $cat.pose 0 }
 }
 function Get-Frame([int]$i, [int]$wide = 0, [int]$gaze = 0, $eyes = $null) {      # wide: 0 = his pupils as drawn, 1 and 2 = opened. gaze: 1 to 9, where he looks, and eyes: where they are in this drawing
     $key = $i + 100000 * $wide + 1000000 * $gaze; if ($Frames.Count -gt 700) { $Frames.Clear() }
@@ -242,7 +242,7 @@ function Set-Sizes([int]$px) {      # everything that depends on how big he is, 
     $script:Px = $px; $script:Size = $px / $Scale; $script:Zoom = $px / $FullPx
     Set-Room
     $script:Mid = 23 * $Size; $script:Reach = 26 * $Size; $script:Turn = 33 * $Size      # from his feet to his middle. How far from a corner he goes round it. From his feet to his feet when he turns over.
-    $script:Body = 40 * $Size; $script:Tall = 46 * $Size; $script:Edge = $Body * 0.6      # how much of the frame is cat. Edge: how near he walks to the end of a ledge
+    $script:Body = 40 * $Size; $script:Tall = 46 * $Size; $script:Edge = $Body * 0.6; $script:Rim = 36 * $Size      # how much of the frame is cat. Edge: how near he walks to the end of a ledge. Rim: how near his middle comes to the end of the screen, so that nothing he wears is ever cut off
     $script:Scruff = $(if ($HasHeld) { 46 } else { 25 }) * $Size; $script:Neck = 25 * $Size; $script:HeldMid = 12 * $Size      # Scruff: from your hand down to his feet as he hangs. Neck: the same when he stands. HeldMid: from your hand to the middle of his window.
     $k = [math]::Max($px, $FullPx) / $Scale; $ui.Big.LayoutTransform = New-Object System.Windows.Media.ScaleTransform $k, $k      # a small cat still has words you can read and buttons you can hit
     if ($fishWin) { Set-FishSize }; if ($slingWin) { Stop-Game $true; Set-ToySize }
@@ -251,6 +251,7 @@ Set-Sizes (Get-Whole ($FullPx * $Zoom))
 $Cycle = @{}; $Pins = @{}      # for each pose: how long one round takes, and the point of each drawing that touches what he is on
 foreach ($p in $D.pose.PSObject.Properties) { $Cycle[$p.Name] = $(if ($p.Value.stride) { 600 } else { $p.Value.ms }); $Pins[$p.Name] = @($Built.pin.($p.Name)) }
 $Stance = @{ sit = $false; call = $false; muted = $false; play = $false; wash = $false; nap = $false; purr = $false; stalk = $true; eat = $true; walk = $true; run = $true; lick = $true; stretch = $true; scare = $true }      # poses he sits in, and poses he stands in
+$D.pose | Add-Member hero ([pscustomobject]@{ frames = 14; ms = 620 }); $Cycle.hero = 620; $Stance.hero = $false      # he shows off a costume. Only costumes have drawings for it
 $Does = $D.does; $Go = $D.motion
 $HasGear = $null -ne $Built.at.call
 
@@ -271,11 +272,14 @@ function Get-Others { $here = (Get-Area).Id; @($script:Rooms | Where-Object { $_
 function Get-Floor($r) {      # how far he can walk without a step: on over every next screen whose floor is as high
     $l = $r.Left; $t = $r.Right; $on = $true; $seen = @($r.Id)
     while ($on) { $on = $false; foreach ($q in $script:Rooms) { if ($seen -notcontains $q.Id -and -not $q.Full -and [math]::Abs($q.Bottom - $r.Bottom) -lt 2 -and ([math]::Abs($q.Left - $t) -lt 2 -or [math]::Abs($q.Right - $l) -lt 2)) { $l = [math]::Min($l, $q.Left); $t = [math]::Max($t, $q.Right); $seen += $q.Id; $on = $true } } }; @($l, $t) }
+function Get-Ground($r) { $f = Get-Floor $r; $in = $Rim - $Edge * 0.6; @(($f[0] + $in), ($f[1] - $in)) }      # the part of it where all of him stays on the screen
+function Get-Ends($p) {      # the same for the top of a window that reaches the end of the screen
+    $r = Get-Area; $w = @(Get-Walls $r); $in = $Rim - $Edge * 0.6; $l = $p.Left / $Scale; $t = $p.Right / $Scale; if ($w -contains -1) { $l = [math]::Max($l, $r.Left + $in) }; if ($w -contains 1) { $t = [math]::Min($t, $r.Right - $in) }; if ($t -lt $l) { $l = $t = ($l + $t) / 2 }; @($l, $t) }
 $Ticker = [Diagnostics.Stopwatch]::StartNew(); $TickerFrom = Get-Date; function Get-Now { $TickerFrom.AddTicks($Ticker.Elapsed.Ticks) }      # Windows' own clock moves in steps of up to 16 ms, too rough to move by
 $Pull = 2600      # gravity, px a second a second: a big leap takes about a second
 function Get-Mouse { $p = [System.Windows.Forms.Cursor]::Position; @(($p.X / $Scale), ($p.Y / $Scale)) }
 function Test-Luck([double]$percent) { $Dice.NextDouble() * 100 -lt $percent }
-$Dice = New-Object Random; $script:Rooms = @(Read-Rooms); $a = $script:Rooms | Where-Object { $_.Main } | Select-Object -First 1; $f = Get-Floor $a
+$Dice = New-Object Random; $script:Rooms = @(Read-Rooms); $a = $script:Rooms | Where-Object { $_.Main } | Select-Object -First 1; $f = Get-Ground $a
 # x, y: where he touches what he is on. side: '' standing, 'wall' on a wall, 'top' under the ceiling; wall: 1 when the wall is to his right, -1 to his left. lx, ly: from there to his middle.
 # on: the window he stands on (0 = the taskbar), and win: its left, top, right. plan: what he is going to do, one step at a time.
 $cat = @{ x = $a.Right - $CatW; y = $a.Bottom; on = [IntPtr]::Zero; from = $f[0]; to = $f[1]; win = $null; tour = $null; plan = New-Object Collections.ArrayList; act = $null; until = (Get-Now).AddSeconds(6); nap = $false
@@ -301,10 +305,12 @@ function Start-Meow { if ($cat.mood -ne 'idle') { return }; if ($Calm -or $cat.s
 function Get-MeowTime { (Get-Now).AddMinutes($(switch ("$($Does.meows)") { 'rarely' { 20 } 'some' { 6 } default { 1.5 } }) * (0.5 + $Dice.NextDouble())) }
 Read-Sounds; $script:meowAt = Get-MeowTime
 function Show-Frame([string]$pose, [string]$key, [double]$part) {      # part: 0 to 1, how far through the pose he is
-    $n = $D.pose.$pose.frames; $f = [int][math]::Floor([math]::Max(0.0, [math]::Min(0.999, $part)) * $n); $i = $Built.at.$key + $f; $see = $(if ($key -in 'sit', 'sit-o', 'play') { $cat.look } else { 0, 0 }); $eyes = $(if ($GazeSheet -and $key -notlike '*-s*' -and ($see[0] -or $see[1] -or ($cat.wide -and $Wear -ne 'none'))) { $Glances.at.$pose[$f] }); $g = $(if (@($eyes).Count -eq 3) { ($see[1] + 1) * 3 + $see[0] * $(if ($cat.flip) { -1 } else { 1 }) + 2 } else { 0 })
+    if ($null -eq $Built.at.$key) { $pose = $key = 'sit' }      # the ship has no drawings of him showing off
+    $n = $D.pose.$pose.frames; $f = [int][math]::Floor([math]::Max(0.0, [math]::Min(0.999, $part)) * $n); $i = $Built.at.$key + $f; $see = $(if ($key -in 'sit', 'sit-o', 'play') { $cat.look } else { 0, 0 }); $eyes = $(if ($GazeSheet -and $key -notlike '*-s*' -and ($see[0] -or $see[1] -or ($cat.wide -and $Wear -ne 'none'))) { $of = $Glances.at.$pose; if ($of) { $of[$f] } }); $g = $(if (@($eyes).Count -eq 3) { ($see[1] + 1) * 3 + $see[0] * $(if ($cat.flip) { -1 } else { 1 }) + 2 } else { 0 })
     $pic = "$i $($cat.flip) $($cat.wide) $g"; if ($pic -eq $cat.pic) { return }
     $cat.pic = $pic; $cat.pose = $pose; $ui.Picture.Source = Get-Frame $i $cat.wide $g $eyes; $ui.Turn.ScaleX = $(if ($cat.flip) { -1 } else { 1 })
-    $all = $Pins[$pose]; $pin = $(if ($all.Count -gt 1) { $all[$f] } else { $all[0] }); if ($pin[0] -ne $cat.pin[0] -or $pin[1] -ne $cat.pin[1]) { $cat.pin = $pin; Move-Windows }
+    if (-not $Inks[$i]) { $dots = New-Object int[] ($Built.w * $Built.h); (Get-Frame $i).CopyPixels($dots, $Built.w * 4, 0); $Inks[$i] = [Desk]::Ink($dots, $Built.w) }; $moved = -not [object]::ReferenceEquals($cat.ink, $Inks[$i]); $cat.ink = $Inks[$i]
+    $all = $Pins[$pose]; $pin = $(if ($all.Count -gt 1) { $all[$f] } else { $all[0] }); if ($moved -or $pin[0] -ne $cat.pin[0] -or $pin[1] -ne $cat.pin[1]) { $cat.pin = $pin; Move-Windows }
 }
 function Set-Picture([string]$pose, [bool]$shut = $false, [bool]$mouth = $false, [double]$part = -1) {      # without a part it goes round and round, and he sits down or gets up first when he has to
     $now = Get-Now;
@@ -343,11 +349,15 @@ function Set-Beat([int]$ms) { if ($cat.game -and $cat.game.fast) { $ms = 16 }   
 function Set-Through([bool]$on) { if ($on -ne $cat.through) { $cat.through = $on; [Desk]::SetThrough($CatHwnd, $on) } }      # clicks fall through him to the button he is licking
 function Move-Windows {
     $px = [math]::Round($cat.x * $Scale); $py = [math]::Round($cat.y * $Scale); $mx = [math]::Round(($cat.x + $cat.lx) * $Scale); $my = [math]::Round(($cat.y + $cat.ly) * $Scale); $hp = [math]::Round($Half * $Scale)
+    if ($cat.ink -and -not ($cat.act -and $cat.act.to)) {      # whatever he does and wears, all of him stays on the screen: a drawing that would cross its edge moves in. Not while he leaps to another screen, or on a side where one touches this one
+        $k = $Size * $Scale; $l, $t, $e, $b = $cat.ink; $r = Get-Area; $x0 = $px + $(if ($cat.flip) { $cat.pin[0] - $e } else { $l - $cat.pin[0] }) * $k; $x1 = $x0 + ($e - $l) * $k; $y0 = $py + ($t - $cat.pin[1]) * $k; $y1 = $py + ($b - $cat.pin[1] - 2) * $k      # 2: his paws may stand on the edge of the taskbar
+        $sx = [math]::Max(0, $r.Left * $Scale - $x0) - [math]::Max(0, $x1 - $r.Right * $Scale); $sy = [math]::Max(0, $r.Top * $Scale - $y0) - [math]::Max(0, $y1 - $r.Bottom * $Scale)
+        if ($sx -or $sy) { $open = Get-Open $r; if ($open -notcontains $(if ($sx -gt 0) { -1 } else { 1 })) { $sx = [math]::Round($sx); $px += $sx; $mx += $sx }; if ($open -notcontains $(if ($sy -gt 0) { -2 } else { 2 })) { $sy = [math]::Round($sy); $py += $sy; $my += $sy } } }
     [Desk]::Move($CatHwnd, $mx - $hp, $my - $hp)      # the window follows his middle, and the drawing hangs in it by the point he touches
     $dx = ($px - $mx) / $Scale; if ($cat.flip) { $dx = -$dx }
     [System.Windows.Controls.Canvas]::SetLeft($ui.Picture, $Half + $dx - [math]::Round($cat.pin[0] * $Size * $Scale) / $Scale); [System.Windows.Controls.Canvas]::SetTop($ui.Picture, $Half + ($py - $my) / $Scale - [math]::Round($cat.pin[1] * $Size * $Scale) / $Scale)
     if (-not $cloud.IsVisible) { return }
-    $area = Get-Area; $w = $cloud.ActualWidth; $h = $cloud.ActualHeight; $top = $cat.y - $(if ($cat.drag -and $HasHeld) { 17 * $Size } else { $Tall }) - $h - 6 * $Size
+    $area = Get-Area; $w = $cloud.ActualWidth; $h = $cloud.ActualHeight; $top = $cat.y - $(if ($cat.drag -and $HasHeld) { (17 + $Built.up[1]) * $Size } else { $Tall + $Built.up[0] * $Size }) - $h - 6 * $Size
     $beside = $top -lt $area.Top                   # no room over his head (he is up near the top): the cloud goes next to him
     $x = $cat.x + $cat.lx; $left = $(if (-not $beside) { $x - $w / 2 } elseif ($x + $Body * 0.7 + $w -lt $area.Right) { $x + $Body * 0.7 } else { $x - $Body * 0.7 - $w })
     $left = [math]::Max($area.Left, [math]::Min($area.Right - $w, $left))
@@ -454,6 +464,7 @@ function Show-News {      # never during a call, never over a film, never while 
 }
 
 # ---- what he does. A plan is a list of steps: go (along his ledge), hop (to another), fall, pose (hold one), corner and play.
+function Get-Drop { if ($Wear -eq 'none' -or $Calm) { return '' }; $c = $D.costume.$Wear; if ($c.ride -eq 'ship' -or $c.back -eq 'tanks') { 'hover' } elseif ($c.head -eq 'space' -or $c.body -eq 'suit') { 'float' } else { '' } }      # with an engine he comes down slowly and brakes. In a space suit he floats
 function Test-Busy { [bool]($cat.act -and $cat.act.do -in 'hop', 'fall', 'let', 'bend') }      # in the air or half-way round a corner: he has to finish that first
 function Stop-Plan([double]$rest = 4) { $cat.plan.Clear(); if (-not (Test-Busy)) { $cat.act = $null; $cat.turnAt = $null }; $cat.corner = $false; $cat.nap = $false; $cat.zoomUntil = [datetime]::MinValue; Set-Through $false; $cat.until = (Get-Now).AddSeconds($rest) }
 function Set-Plan([object[]]$steps) { Stop-Plan; foreach ($s in $steps) { [void]$cat.plan.Add($s) } }
@@ -464,8 +475,8 @@ function Set-Feet { $cat.x += $cat.lx; $cat.y += $cat.ly + $Mid; $cat.side = '';
 function Stand-On($perch) {      # $null = the taskbar
     $cat.side = ''; Set-Lean 0 (-$Mid)
     $area = Get-Area; $w = $(if ($perch) { [Desk]::TopOf($perch.Window) })
-    if ($w) { $cat.on = $perch.Window; $cat.win = $w; $cat.from = $perch.Left / $Scale; $cat.to = $perch.Right / $Scale; $cat.y = $w[1] / $Scale }
-    else { $f = Get-Floor $area; $cat.on = [IntPtr]::Zero; $cat.win = $null; $cat.from = $f[0]; $cat.to = $f[1]; $cat.y = $area.Bottom }
+    if ($w) { $cat.on = $perch.Window; $cat.win = $w; $cat.from, $cat.to = Get-Ends $perch; $cat.y = $w[1] / $Scale }
+    else { $f = Get-Ground $area; $cat.on = [IntPtr]::Zero; $cat.win = $null; $cat.from = $f[0]; $cat.to = $f[1]; $cat.y = $area.Bottom }
     $cat.x = [math]::Max($cat.from + $Edge * 0.6, [math]::Min($cat.to - $Edge * 0.6, $cat.x)); Move-Windows
 }
 function Get-Below {      # the first edge under his feet, or $null for the taskbar
@@ -551,41 +562,43 @@ function Start-Tour {      # a new screen: in, a look round, to the far end, up 
 }
 # ---- a costume. He runs off at the nearest corner where the screens end, changes, and a film shows how he comes back. Whatever interrupts him, he ends up in it.
 [xml]$xaml = '<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Norton comes back" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" SizeToContent="WidthAndHeight" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize"><Image x:Name="Film" Stretch="Fill" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="NearestNeighbor" RenderTransformOrigin="0.5,0.5"><Image.RenderTransform><ScaleTransform x:Name="Way"/></Image.RenderTransform></Image></Window>'
-$filmWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml)); $Film = $filmWin.FindName('Film'); $FilmWay = $filmWin.FindName('Way'); $FilmHwnd = (New-Object System.Windows.Interop.WindowInteropHelper $filmWin).EnsureHandle(); [Desk]::SetKind($FilmHwnd, 0x080000A0)      # clicks fall through it
+$filmWin = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml)); $Film = $filmWin.FindName('Film'); $FilmWay = $filmWin.FindName('Way'); $FilmHwnd = (New-Object System.Windows.Interop.WindowInteropHelper $filmWin).EnsureHandle(); [Desk]::SetKind($FilmHwnd, 0x080000A0); $filmWin.Show(); $filmWin.Hide()      # opened once, empty, so that the first show starts without a wait. Clicks fall through it
 $script:Loads = New-Object Collections.ArrayList
 function Get-Load {      # what the second thread has read, or nothing when it isn't ready. Either way it is cleaned up, now or at the next change.
     $l = $cat.load; $cat.load = $null; if ($l) { [void]$script:Loads.Add($l) }; try { if ($l -and $l.wait.IsCompleted) { @($l.ps.EndInvoke($l.wait))[0] } } finally { foreach ($o in @($script:Loads)) { if ($o.wait.IsCompleted) { $o.ps.Dispose(); $script:Loads.Remove($o) } } }
 }
 function Show-NoCostume([string]$why) { Write-Log "costume: $why"; if ($tray) { $tray.ShowBalloonTip(8000, $D.look.name, $Say.noCostume, 'Warning') } }
 function Start-Costume([string]$id) {      # from his menu
-    if ($cat.mood -ne 'idle' -or $cat.drag -or ($id -ne 'none' -and -not $Costumes.Contains($id))) { return }; Stop-Costume; if ($id -eq $Wear) { return }
-    try { Set-Content $WearFile $id } catch { Write-Log "costume not kept: $($_.Exception.Message)" }
-    $cat.dressing = $id; if ($Calm -or -not $catWin.IsVisible) { Stop-Costume; return }
-    $ps = [PowerShell]::Create(); [void]$ps.AddScript($ReadWear.ToString()).AddArgument($DesignFile).AddArgument($id); $cat.load = @{ ps = $ps; wait = $ps.BeginInvoke(); id = $id }      # it is read while he runs
+    if ($cat.mood -ne 'idle' -or $cat.drag -or ($id -ne 'none' -and -not $Costumes.Contains($id))) { return }; Stop-Costume; $cat.late = $null; try { [void](Get-Load) } catch {}
+    try { Set-Content $WearFile $id } catch { Write-Log "costume not kept: $($_.Exception.Message)" }; if ($id -eq $Wear) { return }; $cat.dressing = $id
+    $ps = [PowerShell]::Create(); [void]$ps.AddScript($ReadWear.ToString()).AddArgument($DesignFile).AddArgument($id); $cat.load = @{ ps = $ps; wait = $ps.BeginInvoke(); id = $id }; if ($Calm -or -not $catWin.IsVisible) { Stop-Costume; return }      # it is read while he runs
     Stop-Game $true; Remove-Treat; Set-Cloud $false; [void](Play-Sound 'chirp'); $cat.wideUntil = (Get-Now).AddSeconds(1.4); $first = $(if ($cat.side) { , @{ do = 'let' } } else { , @{ do = 'pose'; pose = 'sit'; s = 0.45 } }); if (Test-Busy) { [void]$cat.plan.Clear(); [void]$cat.plan.Add(@{ do = 'exit' }) } else { Set-Plan (@($first) + @(@{ do = 'exit' })) }
 }
 function Stop-Costume {      # the end of the show, or the short way to it
-    if (-not $cat.dressing) { return }; $id = $cat.dressing; $cat.dressing = $null; $b = $(try { Get-Load } catch {}); $filmWin.Hide(); $Film.Source = $null; $ui.Picture.Visibility = 'Visible'
+    if (-not $cat.dressing) { return }; $id = $cat.dressing; $cat.dressing = $null; $b = $cat.block; $cat.block = $null; $filmWin.Hide(); $Film.Source = $null; $ui.Picture.Visibility = 'Visible'
     if ($cat.act -and $cat.act.do -eq 'dress') { $cat.act = $null; $cat.until = (Get-Now).AddSeconds(5); $cat.playAfter = (Get-Now).AddSeconds(3) }; Set-Through $false
-    if ($id -ne $Wear) { try { Set-Wear $id $b } catch { Show-NoCostume $_.Exception.Message } }
-    if (-not $cat.side -and -not $cat.win -and -not $cat.drag -and -not (Test-Busy)) { $r = Get-Area; $cat.x = [math]::Max($r.Left + $Edge, [math]::Min($r.Right - $Edge, $cat.x)); $cat.up = $false }; Move-Windows
+    if ($id -ne $Wear) { if ($b -or -not $cat.load) { try { Set-Wear $id $b } catch { Show-NoCostume $_.Exception.Message } } else { $cat.late = $id; Step-Late } }
+    if (-not $cat.side -and -not $cat.win -and -not $cat.drag -and -not (Test-Busy)) { $r = Get-Area; $cat.x = [math]::Max($r.Left + $Rim, [math]::Min($r.Right - $Rim, $cat.x)); $cat.up = $false }; Move-Windows
 }
-function Add-Exit($s) {      # the way out: down to the floor, to a screen that has an outer wall, and past its nearest edge
+function Step-Late { if ($cat.late -and $cat.load.wait.IsCompleted) { $id = $cat.late; $cat.late = $null; try { Set-Wear $id (Get-Load) } catch { Show-NoCostume $_.Exception.Message }; Move-Windows } }      # you stopped the show before the costume was read: he goes on, and wears it a moment later
+function Add-Exit($s) {      # the way there: down to the floor, to a screen that has an outer wall, and into its nearest corner
     $r = Get-Area; $walls = @(Get-Walls $r); if (++$s.tries -gt 6) { return @() }
     if ($cat.win) { return @((New-Hop $null), $s) }
     if (-not $walls.Count) { $to = Get-Others | Where-Object { @(Get-Walls $_).Count } | Sort-Object { [math]::Abs(($_.Left + $_.Right) / 2 - $cat.x) } | Select-Object -First 1; $way = @(if ($to) { Get-Way $to $true }); if ($way.Count) { return $way + $s } else { return @() } }
     $w = $walls | Sort-Object { [math]::Abs($(if ($_ -gt 0) { $r.Right } else { $r.Left }) - $cat.x) } | Select-Object -First 1; $x = $(if ($w -gt 0) { $r.Right } else { $r.Left })
-    @{ do = 'go'; x = $x + $w * 45 * $Size; free = $true; run = $true }, @{ do = 'dress'; w = $w; x = $x; room = $r }
+    @{ do = 'go'; x = $x - $w * 44 * $Size; free = $true; run = $true }, @{ do = 'dress'; w = $w; x = $x; room = $r }
 }
-function Start-Film($s) {      # out of sight: he changes, and the film of his way back starts
-    $b = Get-Load; Set-Wear $cat.dressing $b; $s.clip = $b.info.clip; $s.reel = $b.film; $s.shown = -1; $c = $s.clip; $wide = $c.w * $Size
-    $Film.Width = $wide; $Film.Height = $c.h * $Size; $FilmWay.ScaleX = $s.w; $ui.Picture.Visibility = 'Hidden'; $cat.x = $s.x - $s.w * $c.end * $Size; Stand-On $null; $cat.flip = $s.w -gt 0; $cat.up = $false; $cat.turnAt = $cat.riseAt = $null; Set-Picture 'sit' $false $false 0
-    Show-Film $s 0; $filmWin.Show(); $filmWin.UpdateLayout(); [Desk]::Move($FilmHwnd, [math]::Round($(if ($s.w -gt 0) { $s.x - $wide } else { $s.x }) * $Scale), [math]::Round(($s.room.Bottom - $c.ground * $Size) * $Scale)); $s.at = $cat.last = Get-Now
+function Start-Film($s) {      # a cloud closes round him. In it he changes, and the film goes on with how he comes back. All of it stays inside the screen.
+    $s.opening = $true; $cat.block = $b = Get-Load; $s.clip = $b.info.clip; $s.reel = $b.film; $s.shown = -1; $c = $s.clip; $wide = $c.w * $Size; Set-Through $true
+    $Film.Width = $wide; $Film.Height = $c.h * $Size; $FilmWay.ScaleX = $s.w; Show-Film $s 0; $filmWin.Show(); $filmWin.UpdateLayout(); [Desk]::Move($FilmHwnd, [math]::Round($(if ($s.w -gt 0) { $s.x - $wide } else { $s.x }) * $Scale), [math]::Round(($s.room.Bottom - $c.ground * $Size) * $Scale)); $s.at = $cat.last = Get-Now; $s.opening = $false
+}
+function Switch-Wear($s) {      # nobody sees him now
+    $s.worn = $true; $ui.Picture.Visibility = 'Hidden'; Set-Wear $cat.dressing $cat.block; $cat.x = $s.x - $s.w * $s.clip.end * $Size; Stand-On $null; $cat.flip = $s.w -gt 0; $cat.up = $false; $cat.turnAt = $cat.riseAt = $null; Set-Picture 'sit' $false $false 0
 }
 function Show-Film($s, [int]$f) { if ($f -ne $s.shown) { $s.shown = $f; $c = $s.clip; $p = New-Object System.Windows.Media.Imaging.CroppedBitmap $s.reel, (New-Object System.Windows.Int32Rect (($f % $c.across) * $c.w), ([math]::Floor($f / $c.across) * $c.h), $c.w, $c.h); $p.Freeze(); $Film.Source = $p } }
 function Move-To($r) {      # straight onto another screen, just inside its edge: his own is gone, or a film started there
     $cat.plan.Clear(); $cat.act = $null; $cat.turnAt = $null; Stop-Plan 3; $cat.on = [IntPtr]::Zero; $cat.win = $null; $cat.up = $true
-    $cat.x = [math]::Max($r.Left + $Edge, [math]::Min($r.Right - $Edge, $cat.x)); $cat.y = $r.Bottom; Stand-On $null
+    $cat.x = [math]::Max($r.Left + $Rim, [math]::Min($r.Right - $Rim, $cat.x)); $cat.y = $r.Bottom; Stand-On $null
 }
 function Update-Rooms {      # looks now and then: a screen was plugged in or taken away, moved, or filled by a film
     if ($cat.drag) { return }; $was = $script:Rooms; $now = @(Read-Rooms); if (-not $now.Count) { return }; $script:Rooms = $now; $sign = { param($q) ($q | ForEach-Object { $_.Id + ' ' + $_.Full + ' ' + ($_.All -join ' ') + ' ' + $_.Bottom }) -join '|' }
@@ -598,7 +611,7 @@ function Update-Rooms {      # looks now and then: a screen was plugged in or ta
     if (-not $w -and ($mx -lt $q[0] - 2 -or $mx -gt $q[2] + 2 -or $my -lt $q[1] - 2 -or $my -gt $q[3] + 2)) {      # his screen is gone: he drops in at the top of the nearest one
         Move-To $r; $cat.y = $r.Top + $Tall; Move-Windows; Set-Plan $(if ($Does.scare) { @{ do = 'fall' }, @{ do = 'pose'; pose = 'scare'; s = 0.8 } } else { , @{ do = 'fall' } })
     } elseif ($cat.side -and -not $cat.win) { if (-not (Test-Busy)) { Stop-Plan 2 }      # the wall or ceiling he is on may have moved: down first
-    } elseif (-not $cat.win) { $f = Get-Floor $r; $cat.from = $f[0]; $cat.to = $f[1]; if (-not (Test-Busy) -and $cat.mood -eq 'idle') { Stop-Plan 2 } }
+    } elseif (-not $cat.win) { $f = Get-Ground $r; $cat.from = $f[0]; $cat.to = $f[1]; if (-not (Test-Busy) -and $cat.mood -eq 'idle') { Stop-Plan 2 } }
 }
 function Choose-Next {
     if (-not $Calm -and -not $cat.nap -and $script:Volume -gt 0 -and (Get-Now) -ge $script:meowAt) { $script:meowAt = Get-MeowTime; Start-Meow; return }
@@ -657,13 +670,14 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
                 $s.was = $cat.side; $s.wall = $cat.wall; $s.edge = $cat.x; $s.up = $cat.up; $cat.turnAt = $null; if ($s.was -eq 'top') { $cat.y += $Turn } else { $cat.x -= $cat.wall * $Reach; $cat.y += $Reach }; $cat.side = ''; $cat.up = $true
             }
             $s.x0 = $cat.x; $s.y0 = $cat.y
-            $to = $(if ($s.to) { $script:Rooms | Where-Object { $_.Id -eq $s.to } }); $area = Get-Area; $f = Get-Floor $area
+            $to = $(if ($s.to) { $script:Rooms | Where-Object { $_.Id -eq $s.to } }); $area = Get-Area; $f = Get-Ground $area
             if ($s.leap) { $s.x1 = [math]::Max($cat.from + $Edge * 0.6, [math]::Min($cat.to - $Edge * 0.6, $s.m[0] - $s.w * 27 * $Size)); $s.y1 = $cat.y } elseif ($s.grab) { $s.edge = $s.x1; $s.x1 -= $s.grab * $Reach; $s.y1 += $Reach } elseif ($to) { $s.y1 = $to.Bottom } else {
                 $s.x1 = [math]::Max($f[0] + $Edge * 0.6, [math]::Min($f[1] - $Edge * 0.6, $cat.x))
                 if ($s.out) { $s.x1 = [math]::Max($f[0] + $Edge, [math]::Min($f[1] - $Edge, $cat.x + $s.out * $Body * 1.1)); $cat.x = $s.x1; $s.perch = Get-Below; $cat.x = $s.x0 } elseif ($s.do -ne 'hop') { $s.perch = Get-Below }
-                if ($s.perch) { $s.x1 = [math]::Max($s.perch.Left / $Scale + $Edge, [math]::Min($s.perch.Right / $Scale - $Edge, $s.x1)); $s.y1 = $s.perch.Top / $Scale } else { $s.y1 = $area.Bottom }
+                if ($s.perch) { $e = Get-Ends $s.perch; $s.x1 = [math]::Max($e[0] + $Edge * 0.6, [math]::Min($e[1] - $Edge * 0.6, $s.x1)); $s.y1 = $s.perch.Top / $Scale } else { $s.y1 = $area.Bottom }
             }
             $s.high = $high = [math]::Min($s.y0, $s.y1) - $(if ($s.leap) { [math]::Max(26.0, [math]::Min(150.0, $cat.y - $s.m[1] - $Mid)) } elseif ($s.do -ne 'hop') { if ($s.out) { 14 } else { 0 } } elseif ($s.y1 -ge $s.y0) { 26 } else { 34 }); $s.v0 = -[math]::Sqrt(2 * $Pull * ($s.y0 - $high)); $s.air = [math]::Max(0.05, -$s.v0 / $Pull + [math]::Sqrt(2 * [math]::Max(0.0, $s.y1 - $high) / $Pull))
+            $s.soft = $(if ($s.do -eq 'fall') { Get-Drop }); if ($s.soft) { $s.air = [math]::Max(0.3, [math]::Min($(if ($s.soft -eq 'float') { 2.6 } else { 1.9 }), 0.25 + ($s.y1 - $s.y0) / $(if ($s.soft -eq 'float') { 260 } else { 420 }))) }
             $s.pre = $(if ($s.do -eq 'hop') { 0.24 } else { 0 }); $s.land = $(if ($s.grab) { 0.3 } else { 0.28 }); if ($now -lt $cat.zoomUntil) { $s.pre *= 0.55; $s.land *= 0.6 }; if ($Calm) { $s.pre = $s.land = 0; $s.air = 0.001 }
         }
     }
@@ -695,7 +709,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             Set-Picture $s.pose $false $false $(if ($s.back) { 1 - $p } else { $p })
             if ($p -ge 1) {      # his middle is where it should be: now say what he is on
                 $mx = $cat.x + $cat.lx; $my = $cat.y + $cat.ly; $cat.act = $null; $cat.up = $true
-                if ($s.pose -eq 'over') { $cat.side = 'top'; $cat.flip = -not $cat.flip; Set-Lean 0 $Mid; $pose = 'hang' } elseif (($s.pose -eq 'mount') -eq [bool]$s.back) { $cat.side = ''; Set-Lean 0 (-$Mid); $pose = 'walk' } else { $cat.side = 'wall'; Set-Lean (-$w * $Mid) 0; $pose = 'climb'; $cat.paces = 0 }
+                if ($s.pose -eq 'over') { $cat.side = 'top'; $cat.flip = -not $cat.flip; Set-Lean 0 $Mid; $pose = 'hang' } elseif (($s.pose -eq 'mount') -eq [bool]$s.back) { $cat.side = ''; Set-Lean 0 (-$Mid); $pose = 'walk'; if ($s.through) { $cat.plan.Insert(0, @{ do = 'go'; x = $s.x - $w * $Rim; free = $true }) } } else { $cat.side = 'wall'; Set-Lean (-$w * $Mid) 0; $pose = 'climb'; $cat.paces = 0 }
                 $cat.x = $mx - $cat.lx; $cat.y = $my - $cat.ly; Set-Picture $pose $false $false 0
             }
             Move-Windows
@@ -705,7 +719,8 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             $a = $since - $s.pre
             if ($a -lt 0) { Set-Picture 'jump' $false $false (0.3 * $since / $s.pre); return $true }
             if ($a -lt $s.air) {
-                $cat.x = $s.x0 + ($s.x1 - $s.x0) * $a / $s.air; $cat.y = $s.y0 + $s.v0 * $a + $Pull / 2 * $a * $a; $speed = $s.v0 + $Pull * $a; $q = $a * 1000 / $Cycle.drop; Set-Lean 0 (-$Mid)
+                $cat.x = $s.x0 + ($s.x1 - $s.x0) * $a / $s.air; $cat.y = $s.y0 + $s.v0 * $a + $Pull / 2 * $a * $a; $speed = $s.v0 + $Pull * $a; $q = $a * 1000 / $Cycle.drop
+                if ($s.soft) { $p = $a / $s.air; $e = $(if ($s.soft -eq 'float') { 1.35 * $p - 0.35 * $p * $p } else { $p * $p * (3 - 2 * $p) }); $cat.y = $s.y0 + ($s.y1 - $s.y0) * $e; if ($s.soft -eq 'float') { $cat.x += [math]::Sin($a * 3.2) * 5 * $Size * 4 * $p * (1 - $p) } } Set-Lean 0 (-$Mid)
                 if ($s.do -eq 'fall') { Set-Picture 'fall' }
                 elseif ($s.was -eq 'top' -and $q -lt 1) { Set-Lean 0 (($Mid - $Turn) * (1 - $q) - $Mid * $q); Set-Picture 'drop' $false $false $q }      # he turns over
                 elseif ($s.was -eq 'wall' -and $q -lt 0.6) { $q /= 0.6; $cat.x = $s.edge; Set-Lean (-$s.wall * ($Mid + ($Reach - $Mid) * $q)) (-$Reach + ($Reach - $Mid) * $q); Set-Picture 'mount' $false $false (1 - $q) }      # he pushes off
@@ -715,7 +730,7 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             if (-not $s.down) {      # there. Unless the window has gone from under him.
                 $s.down = $true; $cat.up = $true; $cat.x = $s.x1; $cat.y = $s.y1; $w = $(if ($s.perch) { [Desk]::TopOf($s.perch.Window) })
                 if ($s.perch -and (-not $w -or [math]::Abs($w[1] - $s.perch.Top) -gt 40 * $Scale)) { $cat.on = [IntPtr]::Zero; $cat.win = $null; $cat.act = $null; $cat.plan.Clear(); [void]$cat.plan.Add(@{ do = 'fall' }); return $true }
-                if ($s.y1 - [math]::Min($s.y0, $s.high) -gt 220) { [void](Play-Sound 'thud') }
+                if (-not $s.soft -and $s.y1 - [math]::Min($s.y0, $s.high) -gt 220) { [void](Play-Sound 'thud') }
                 if ($s.grab) { $cat.on = $s.perch.Window; $cat.win = $w; $cat.from = $s.perch.Left / $Scale; $cat.to = $s.perch.Right / $Scale; $cat.side = 'wall'; $cat.wall = $s.grab; $cat.x = $s.edge } elseif (-not $s.leap) { Stand-On $s.perch }
             }
             $l = [math]::Min(1.0, ($a - $s.air) / [math]::Max(0.001, $s.land))
@@ -736,7 +751,9 @@ function Step-Act([datetime]$now, [double]$dt) {      # one moment of the step h
             Set-Beat 33; Set-Picture 'eat'; if ($since -ge $s.s) { Remove-Treat; $cat.act = $null } }
         'purr' { if ($cat.up) { Set-Picture 'sit'; $s.at = $now; return $true }; if ($s.pet -and ($now - $cat.petAt).TotalSeconds -lt 1.4) { $s.s = $since + 0.8 }; if ($since -ge $s.next) { $s.next = $since + [math]::Max(1.0, (Play-Sound 'purr') - 0.4) }; Set-Beat (Get-Pace 'purr'); Set-Picture 'purr'; if ($since -ge $s.s) { $cat.act = $null; $cat.until = $now.AddSeconds(6) } }
         'sound' { [void](Play-Sound $s.sound); $cat.act = $null }
-        'dress' { Set-Beat 16; if (-not $s.clip) { Set-Through $true; if ($cat.load.wait.IsCompleted) { try { Start-Film $s } catch { Write-Log "costume: $($_.Exception.Message)"; Stop-Costume } }; return $true }; $f = [int][math]::Floor($since * $s.clip.fps); if ($f -lt $s.clip.frames) { Show-Film $s $f } else { Stop-Costume; [void](Play-Sound 'meow') } }
+        'dress' { Set-Beat 16; if ($s.opening) { return $true }      # a window that opens lets the clock tick in between
+            if (-not $s.clip) { Set-Picture 'sit'; if (-not $cat.up -and $cat.load.wait.IsCompleted) { try { Start-Film $s } catch { $cat.dressing = $null; $cat.act = $null; Show-NoCostume $_.Exception.Message; $filmWin.Hide(); Set-Through $false } }; return $true }
+            $f = [int][math]::Floor($since * $s.clip.fps); if (-not $s.worn -and $f -ge $s.clip.cover) { Switch-Wear $s }; if ($f -lt $s.clip.frames) { Show-Film $s $f } else { Stop-Costume; [void](Play-Sound 'meow') } }
         'stay' {      # beside your cursor. He looks at it, bats when it moves close by, and curls up when it rests for long.
             $quiet = ($now - $cat.mouseAt).TotalSeconds; $off = $cat.mouse[0] - $cat.x
             if ($cat.side -eq 'wall') { Set-Beat (Get-Pace 'cling'); Set-Picture 'cling' } elseif ($cat.side) { Set-Beat (Get-Pace 'hang'); Set-Picture 'hang' }
@@ -961,7 +978,7 @@ function Step-Cat {
     if ($cat.closeAt -and $now -ge $cat.closeAt) { if ($cloud.IsMouseOver) { $cat.closeAt = $now.AddSeconds(3) } else { Set-Cloud $false } }
     $slow = $now -ge $cat.lookAt; if ($slow) { $cat.lookAt = $now.AddMilliseconds(600); Update-Rooms; $full = (Get-Area).Full; if ($full -and -not $cat.drag) { $to = Get-Others | Select-Object -First 1; if ($to) { Move-To $to; if ($cat.mood -eq 'idle') { Set-Plan @(@{ do = 'go'; by = 160 }) }; $full = $false } }; if ($full -ne $cat.covered) { $cat.covered = $full; Show-Cat } }      # a film on his screen: over to another one, or away
     if ($cat.dressing -and ($cat.drag -or -not $catWin.IsVisible -or -not @(@($cat.act) + @($cat.plan) | Where-Object { $_ -and $_.do -in 'exit', 'dress' }).Count)) { Stop-Costume }      # something else came first: a call, a tap, your hand
-    if (-not $catWin.IsVisible) { Set-Beat 250; return }
+    if ($cat.late) { Step-Late }; if (-not $catWin.IsVisible) { Set-Beat 250; return }
     if ($cat.game) { Step-Toys $now $dt $slow }
     if ($cat.drag) {      # you hold him by the scruff: he swings behind your hand like a pendulum
         Set-Beat 16; $cat.up = $true; if ($cat.grip -lt 1) { $cat.grip = [math]::Min(1.0, $cat.grip + $dt / 0.12); Move-Held }
@@ -984,14 +1001,14 @@ function Step-Cat {
     } elseif (-not $air -and -not $cat.side) {      # the ledge under him: he rides along when it moves, and notices when it changes
         if ($cat.win) {
             $w = [Desk]::TopOf($cat.on); $area = $(if ($w) { Get-RoomAt ($cat.x + ($w[0] - $cat.win[0]) / $Scale) ($w[1] / $Scale - $Mid) } else { Get-Area }); $was = $cat.win
-            if (-not $w -or $w[1] / $Scale -lt $area.Top + $Tall * 0.8 -or $w[1] / $Scale -gt $area.Bottom - 30) { $cat.win = $null; $cat.on = [IntPtr]::Zero; $f = Get-Floor $area; $cat.from = $f[0]; $cat.to = $f[1]; Start-Scare $true }
+            if (-not $w -or $w[1] / $Scale -lt $area.Top + $Tall * 0.8 -or $w[1] / $Scale -gt $area.Bottom - 30) { $cat.win = $null; $cat.on = [IntPtr]::Zero; $f = Get-Ground $area; $cat.from = $f[0]; $cat.to = $f[1]; Start-Scare $true }
             elseif ($w[0] -ne $was[0] -or $w[1] -ne $was[1] -or $w[2] -ne $was[2]) {
                 $dx = ($w[0] - $was[0]) / $Scale; $cat.win = $w; $cat.x += $dx; $cat.from += $dx; $cat.to += $dx + (($w[2] - $w[0]) - ($was[2] - $was[0])) / $Scale; $cat.y = $w[1] / $Scale
                 $cat.x = [math]::Max($cat.from + $Edge * 0.6, [math]::Min($cat.to - $Edge * 0.6, $cat.x)); foreach ($q in @($cat.act) + @($cat.plan)) { if ($q) { if ($null -ne $q.x) { $q.x += $dx }; if ($null -ne $q.y) { $q.y += ($w[1] - $was[1]) / $Scale } } }; Move-Windows
                 if ($cat.mood -eq 'idle' -and ($now - $cat.scaredAt).TotalSeconds -gt 3) { Start-Scare $false }
             } elseif ($slow) {      # is something in front of him now?
                 $p = Get-Perches | Where-Object { $_.Window -eq $cat.on -and $cat.x -ge $_.Left / $Scale -and $cat.x -le $_.Right / $Scale } | Select-Object -First 1
-                if ($p) { $cat.from = $p.Left / $Scale; $cat.to = $p.Right / $Scale } else { Set-Plan @(@{ do = 'fall' }) }
+                if ($p) { $cat.from, $cat.to = Get-Ends $p } else { Set-Plan @(@{ do = 'fall' }) }
             }
         } elseif ($cat.y -ne (Get-Area).Bottom -and -not $cat.act -and -not $cat.plan.Count) { if ($cat.y -lt (Get-Area).Bottom - 8) { [void]$cat.plan.Add(@{ do = 'fall' }) } else { Stand-On $null } }      # the taskbar moved
     }
@@ -1041,12 +1058,13 @@ $ui.Cat.Add_PreviewMouseMove({ param($s, $e)
     if (-not $cat.drag) { $cat.plan.Clear(); $cat.act = $null; Stop-Plan; Set-Feet; $cat.turnAt = $null; $cat.riseAt = $null; $cat.from0 = @($cat.x, ($cat.y - $Neck)); $cat.y -= $Neck; $cat.grip = 0.0; $cat.swing = $cat.spin = $cat.pull = 0.0; $cat.heldX = $cat.x; $cat.drag = $true; $cat.dragged = $true; [void](Play-Sound 'meow'); if ($cat.mood -eq 'idle') { Set-Cloud $false } }
     $cat.hand = @(($p.X / $Scale), ($p.Y / $Scale)); Move-Held })
 function Move-Held {      # by the scruff of his neck, wherever your hand goes. On the first moment he slides from where you touched him to where you hold him.
-    $area = Get-RoomAt $cat.hand[0] $cat.hand[1]; $x = [math]::Max($area.Left + $Edge, [math]::Min($area.Right - $Edge, $cat.hand[0])); $y = [math]::Max($area.Top + 8, [math]::Min($area.Bottom - $Scruff, $cat.hand[1])); $g = $cat.grip
+    $area = Get-RoomAt $cat.hand[0] $cat.hand[1]; $x = [math]::Max($area.Left + $Rim, [math]::Min($area.Right - $Rim, $cat.hand[0])); $y = [math]::Max($area.Top + 22 * $Size, [math]::Min($area.Bottom - 51 * $Size, $cat.hand[1])); $g = $cat.grip
     $cat.x = $cat.from0[0] + ($x - $cat.from0[0]) * $g; $cat.y = $cat.from0[1] + ($y - $cat.from0[1]) * $g; if ($HasHeld) { Set-Lean 0 $HeldMid } else { Set-Lean 0 ($Scruff - $Mid) }; Move-Windows
 }
 $letGo = { $cat.press = $null; if ($cat.drag) {      # down he goes. From high up he lands, looks shocked, and washes as if nothing happened.
     $cat.drag = $null; $cat.y += $Neck; Set-Lean 0 (-$Mid); $cat.on = [IntPtr]::Zero; $cat.win = $null; $to = Get-Below; $land = $(if ($to) { $to.Top / $Scale } else { (Get-Area).Bottom }); $cat.y = [math]::Min($cat.y + $Scruff - $Neck, $land); $far = $land - $cat.y
-    Set-Plan $(if ($far -gt 420 -and $Does.scare) { @{ do = 'fall' }, @{ do = 'pose'; pose = 'scare'; s = 0.7 }, @{ do = 'pose'; pose = 'wash'; s = 2 * $D.pose.wash.ms / 1000 } } else { , @{ do = 'fall' } }); $cat.playAfter = (Get-Now).AddSeconds(5) } }
+    $proud = @(if ($Wear -ne 'none' -and $cat.mood -eq 'idle' -and -not $Calm) { if ($null -ne $Built.at.hero) { @{ do = 'pose'; pose = 'hero'; s = 1.5; once = $true } } else { @{ do = 'pose'; pose = 'play'; s = 1.6 } } })      # in a costume he shows it off where you put him
+    Set-Plan $(if ((Get-Drop) -or ($proud.Count -and $far -le 420)) { @(@{ do = 'fall' }) + $proud } elseif ($far -gt 420 -and $Does.scare) { @(@{ do = 'fall' }, @{ do = 'pose'; pose = 'scare'; s = 0.7 }) + $(if ($proud.Count) { $proud } else { @{ do = 'pose'; pose = 'wash'; s = 2 * $D.pose.wash.ms / 1000 } }) } else { , @{ do = 'fall' } }); $cat.playAfter = (Get-Now).AddSeconds(5) } }
 $ui.Cat.Add_PreviewMouseLeftButtonUp($letGo); $ui.Cat.Add_LostMouseCapture($letGo)
 $ui.Cat.Add_Click({ if ($cat.dragged) { $cat.dragged = $false; return }
     if ($cat.twice -and $cat.mood -eq 'idle' -and -not $Calm) { $cat.twice = $false; Set-Follow (-not $cat.follow); return }      # twice: follow me, or stop
@@ -1114,7 +1132,7 @@ function Set-Size([int]$px) {      # bigger or smaller on the spot: his feet sta
     if ($px -eq $script:Px -or $cat.drag) { return }; $loose = $cat.side -or (Test-Busy); if ($loose) { Set-Feet }; $cat.act = $null; $cat.turnAt = $cat.riseAt = $cat.aim = $null
     Set-Sizes $px; Set-Lean 0 (-$Mid); Stop-Plan 4; $r = Get-Area
     if ($cat.win -and $cat.y - $Tall * 0.8 -lt $r.Top) { $loose = $true }      # too big now for the room over this window
-    if ($loose) { $cat.on = [IntPtr]::Zero; $cat.win = $null; $f = Get-Floor $r; $cat.from = $f[0]; $cat.to = $f[1]; $cat.y = [math]::Max($r.Top + $Tall, [math]::Min($r.Bottom, $cat.y)); $cat.x = [math]::Max($r.Left + $Edge, [math]::Min($r.Right - $Edge, $cat.x)); Set-Plan @(@{ do = 'fall' }) }
+    if ($loose) { $cat.on = [IntPtr]::Zero; $cat.win = $null; $f = Get-Ground $r; $cat.from = $f[0]; $cat.to = $f[1]; $cat.y = [math]::Max($r.Top + $Tall, [math]::Min($r.Bottom, $cat.y)); $cat.x = [math]::Max($r.Left + $Rim, [math]::Min($r.Right - $Rim, $cat.x)); Set-Plan @(@{ do = 'fall' }) }
     else { $cat.x = [math]::Max($cat.from + $Edge * 0.6, [math]::Min($cat.to - $Edge * 0.6, $cat.x)) }
     $catWin.UpdateLayout(); $cloud.UpdateLayout(); Move-Windows; if ($cat.treat) { Move-Fish $cat.treat.x $cat.treat.y }
 }
